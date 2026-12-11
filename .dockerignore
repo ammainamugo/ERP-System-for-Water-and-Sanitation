@@ -1,0 +1,9 @@
+frontend/node_modules
+frontend/dist
+**/__pycache__
+inbox/*
+.env
+# database backups (customer data) never go into the image
+backups
+*.dump
+/*.sql

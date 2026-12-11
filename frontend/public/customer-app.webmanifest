@@ -1,0 +1,3 @@
+{ "name": "Naivasha Water — My Water", "short_name": "My Water", "start_url": "/portal", "scope": "/", "display": "standalone",
+  "orientation": "portrait", "background_color": "#ffffff", "theme_color": "#0b3954", "description": "Your water bills, payments, meter readings and help",
+  "icons": [{ "src": "/app-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }] }

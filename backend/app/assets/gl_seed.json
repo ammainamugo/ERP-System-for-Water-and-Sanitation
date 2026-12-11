@@ -1,0 +1,873 @@
+{
+ "source": "16112026 Reviewed Final FINANCIAL STATEMENT FY 25-26.xlsx (LINKING TB, NOTES, SOFP, SOPL)",
+ "psasb": {
+  "1001110": [
+   "5.Operating Revenue",
+   "Water sales"
+  ],
+  "1001120": [
+   "5.Operating Revenue",
+   "Water sales"
+  ],
+  "1001132": [
+   "5.Operating Revenue",
+   "Water sales"
+  ],
+  "1001135": [
+   "5.Operating Revenue",
+   "Water sales"
+  ],
+  "1001200": [
+   "5.Operating Revenue",
+   "Sewerage Services"
+  ],
+  "1001205": [
+   "5.Operating Revenue",
+   "Sewerage Services"
+  ],
+  "1001171": [
+   "5.Operating Revenue",
+   "Reconnection fees"
+  ],
+  "1001172": [
+   "5.Operating Revenue",
+   "Reconnection fees"
+  ],
+  "1001180": [
+   "5.Operating Revenue",
+   "New Connection fees"
+  ],
+  "1001220": [
+   "5.Operating Revenue",
+   "New Connection fees"
+  ],
+  "1001210": [
+   "5.Operating Revenue",
+   "Sewer Unblockage"
+  ],
+  "1001230": [
+   "5.Operating Revenue",
+   "Sewer Penalties Charges"
+  ],
+  "1001140": [
+   "5.Operating Revenue",
+   "Meter Charges"
+  ],
+  "1001150": [
+   "5.Operating Revenue",
+   "Standing charge"
+  ],
+  "1001160": [
+   "5.Operating Revenue",
+   "Water Penalties"
+  ],
+  "1001260": [
+   "5.Operating Revenue",
+   "Sanitation Levy"
+  ],
+  "1001240": [
+   "5.Operating Revenue",
+   "Exhauster fees"
+  ],
+  "1001277": [
+   "5.Operating Revenue",
+   "Replaced Meters"
+  ],
+  "1001278": [
+   "5.Operating Revenue",
+   "Statement fee"
+  ],
+  "1001279": [
+   "5.Operating Revenue",
+   "Closure of Account"
+  ],
+  "1001270": [
+   "5.Operating Revenue",
+   "Water kiosks renewal fees"
+  ],
+  "1001282": [
+   "5.Operating Revenue",
+   "Billing Adjustments"
+  ],
+  "1001266": [
+   "5.Operating Revenue",
+   "Miscellaneous-Billing pro"
+  ],
+  "1001286": [
+   "6.Grants Income",
+   "WSTF-Revenue Grant"
+  ],
+  "1001289": [
+   "6.Grants Income",
+   "Revenue Grants WASUP"
+  ],
+  "1001292": [
+   "6.Grants Income",
+   "WSTF CLSG Grant"
+  ],
+  "1001287": [
+   "6.Grants Income",
+   "VEI"
+  ],
+  "100200": [
+   "6.Grants Income",
+   "FORUM CIV"
+  ],
+  "1001250": [
+   "7.Other Income",
+   "Material and Fittings"
+  ],
+  "1002000": [
+   "7.Other Income",
+   "Disposal."
+  ],
+  "1001281": [
+   "7.Other Income",
+   "Rent Recovered"
+  ],
+  "1002004": [
+   "7.Other Income",
+   "Surcharges"
+  ],
+  "1001275": [
+   "8.Finance Income",
+   "Interest from commercial banks and finan"
+  ],
+  "3001100": [
+   "9.Staff Costs",
+   "Basic salaries"
+  ],
+  "3001200": [
+   "9.Staff Costs",
+   "Term Contracts"
+  ],
+  "3001201": [
+   "9.Staff Costs",
+   "Internship Stipend"
+  ],
+  "3001304": [
+   "9.Staff Costs",
+   "Housing Levy"
+  ],
+  "3001301": [
+   "9.Staff Costs",
+   "Contribution NSSF"
+  ],
+  "3001302": [
+   "9.Staff Costs",
+   "Contribution Pension Funds"
+  ],
+  "3002001": [
+   "9.Staff Costs",
+   "Housing allowance"
+  ],
+  "3002002": [
+   "9.Staff Costs",
+   "Medical allowance"
+  ],
+  "3002003": [
+   "9.Staff Costs",
+   "Entertainment allowance"
+  ],
+  "3002004": [
+   "9.Staff Costs",
+   "Commuter allowance"
+  ],
+  "3002005": [
+   "9.Staff Costs",
+   "Special duty allowance"
+  ],
+  "3002006": [
+   "9.Staff Costs",
+   "Airtime"
+  ],
+  "3001303": [
+   "9.Staff Costs",
+   "Bonus"
+  ],
+  "3002008": [
+   "9.Staff Costs",
+   "Extraneous allowance"
+  ],
+  "3002010": [
+   "9.Staff Costs",
+   "leave allowance"
+  ],
+  "3002011": [
+   "9.Staff Costs",
+   "Arrears"
+  ],
+  "3002012": [
+   "9.Staff Costs",
+   "Acting Allowance"
+  ],
+  "3002014": [
+   "9.Staff Costs",
+   "Hazard . Other Allowance & Bonus"
+  ],
+  "3002013": [
+   "9.Staff Costs",
+   "Hazard . Other Allowance & Bonus"
+  ],
+  "3003100": [
+   "9.Staff Costs",
+   "Overtime / extra duty expenses"
+  ],
+  "3003300": [
+   "9.Staff Costs",
+   "Gratuity"
+  ],
+  "3100101": [
+   "10.General and Operations Expe",
+   "Training"
+  ],
+  "2002000": [
+   "10.General and Operations Expe",
+   "Chemicals"
+  ],
+  "2001000": [
+   "10.General and Operations Expe",
+   "Electricity"
+  ],
+  "2001050": [
+   "10.General and Operations Expe",
+   "Electricity"
+  ],
+  "3100401": [
+   "10.General and Operations Expe",
+   "Electricity"
+  ],
+  "2004402": [
+   "10.General and Operations Expe",
+   "Efffluent licence"
+  ],
+  "2004401": [
+   "10.General and Operations Expe",
+   "Abstraction cost"
+  ],
+  "3100103": [
+   "10.General and Operations Expe",
+   "NAIVAWASCO Internal Water Usage"
+  ],
+  "3100301": [
+   "10.General and Operations Expe",
+   "Conference and Meetings"
+  ],
+  "3100303": [
+   "10.General and Operations Expe",
+   "Travel & Accomodation"
+  ],
+  "3100305": [
+   "10.General and Operations Expe",
+   "Entertainment"
+  ],
+  "3100403": [
+   "10.General and Operations Expe",
+   "Security"
+  ],
+  "3100404": [
+   "10.General and Operations Expe",
+   "Insurance"
+  ],
+  "3100405": [
+   "10.General and Operations Expe",
+   "Printing & stationary"
+  ],
+  "3100407": [
+   "10.General and Operations Expe",
+   "Staff welfare"
+  ],
+  "3100409": [
+   "10.General and Operations Expe",
+   "CSR Activity NAIVAWASS"
+  ],
+  "3100410": [
+   "10.General and Operations Expe",
+   "Licence/Tariff Review"
+  ],
+  "3100421": [
+   "10.General and Operations Expe",
+   "Postage & Deliveries"
+  ],
+  "3100422": [
+   "10.General and Operations Expe",
+   "Modem  Airtime"
+  ],
+  "3100424": [
+   "10.General and Operations Expe",
+   "Mobile expenses"
+  ],
+  "3100425": [
+   "10.General and Operations Expe",
+   "Internet expenses"
+  ],
+  "3100602": [
+   "10.General and Operations Expe",
+   "Water theft incentive and enforcement fe"
+  ],
+  "3100603": [
+   "10.General and Operations Expe",
+   "Water theft incentive and enforcement fe"
+  ],
+  "3100605": [
+   "10.General and Operations Expe",
+   "Advertisements"
+  ],
+  "3100608": [
+   "10.General and Operations Expe",
+   "Billing SMS units"
+  ],
+  "3100609": [
+   "10.General and Operations Expe",
+   "Marketing"
+  ],
+  "3100701": [
+   "10.General and Operations Expe",
+   "Audit fees"
+  ],
+  "3100702": [
+   "10.General and Operations Expe",
+   "Legal fees"
+  ],
+  "3100703": [
+   "10.General and Operations Expe",
+   "Professional / consultancy fees"
+  ],
+  "3103115": [
+   "10.General and Operations Expe",
+   "Professional / consultancy fees"
+  ],
+  "3100801": [
+   "10.General and Operations Expe",
+   "Regulatory levies"
+  ],
+  "3100802": [
+   "10.General and Operations Expe",
+   "Subscription fees"
+  ],
+  "3100804": [
+   "10.General and Operations Expe",
+   "WASREB Operational Licence"
+  ],
+  "3100805": [
+   "10.General and Operations Expe",
+   "Membership subscription"
+  ],
+  "3100911": [
+   "10.General and Operations Expe",
+   "Motor vehicle ,motor cycle and exhauster"
+  ],
+  "3100921": [
+   "10.General and Operations Expe",
+   "Motor vehicle ,motor cycle and exhauster"
+  ],
+  "3100954": [
+   "10.General and Operations Expe",
+   "Motor vehicle ,motor cycle and exhauster"
+  ],
+  "3100915": [
+   "10.General and Operations Expe",
+   "Motor  vehicle hire"
+  ],
+  "3100923": [
+   "10.General and Operations Expe",
+   "Motor vehicle,motor cycle and exhauster"
+  ],
+  "3100956": [
+   "10.General and Operations Expe",
+   "Motor vehicle,motor cycle and exhauster"
+  ],
+  "3100916": [
+   "10.General and Operations Expe",
+   "Motor vehicle,motor cycle and exhauster"
+  ],
+  "3103120": [
+   "10.General and Operations Expe",
+   "Raplands donor project"
+  ],
+  "3100402": [
+   "10.General and Operations Expe",
+   "Office rent"
+  ],
+  "4300155": [
+   "10.General and Operations Expe",
+   "Penalties and interest"
+  ],
+  "3100201": [
+   "11.Board Expenses",
+   "Chairman Honoraria"
+  ],
+  "3100203": [
+   "11.Board Expenses",
+   "Sitting allowances"
+  ],
+  "3100204": [
+   "11.Board Expenses",
+   "Sitting allowances"
+  ],
+  "3100207": [
+   "11.Board Expenses",
+   "Medical Insurance"
+  ],
+  "3100206": [
+   "11.Board Expenses",
+   "Other allowances , Board Corporate & Sta"
+  ],
+  "3100202": [
+   "11.Board Expenses",
+   "Other allowances , Board Corporate & Sta"
+  ],
+  "3100205": [
+   "11.Board Expenses",
+   "AGM"
+  ],
+  "2100010": [
+   "12.Maintenance Expenses",
+   "Water distribution networks and producti"
+  ],
+  "2100020": [
+   "12.Maintenance Expenses",
+   "Water distribution networks and producti"
+  ],
+  "2100030": [
+   "12.Maintenance Expenses",
+   "Water distribution networks and producti"
+  ],
+  "2100040": [
+   "12.Maintenance Expenses",
+   "Water distribution networks and producti"
+  ],
+  "2004200": [
+   "12.Maintenance Expenses",
+   "Water distribution networks and producti"
+  ],
+  "2100900": [
+   "12.Maintenance Expenses",
+   "Water distribution networks and producti"
+  ],
+  "2100100": [
+   "12.Maintenance Expenses",
+   "Water distribution networks and producti"
+  ],
+  "3100922": [
+   "12.Maintenance Expenses",
+   "Motor vehicles,motor cycles and exhauste"
+  ],
+  "3100958": [
+   "12.Maintenance Expenses",
+   "Motor vehicles,motor cycles and exhauste"
+  ],
+  "3100914": [
+   "12.Maintenance Expenses",
+   "Motor vehicles,motor cycles and exhauste"
+  ],
+  "3100924": [
+   "12.Maintenance Expenses",
+   "Motor vehicles,motor cycles and exhauste"
+  ],
+  "3100408": [
+   "12.Maintenance Expenses",
+   "Office Repair and Maintenance"
+  ],
+  "3100501": [
+   "12.Maintenance Expenses",
+   "Computer expense"
+  ],
+  "3100502": [
+   "12.Maintenance Expenses",
+   "Computer expense"
+  ],
+  "4100100": [
+   "13.Depreciation and Provisions",
+   "Depreciation and ammortization"
+  ],
+  "4200300": [
+   "15.Finance Costs",
+   "Interest loans"
+  ],
+  "4200100": [
+   "15.Finance Costs",
+   "Bank charges"
+  ],
+  "7000200": [
+   "16.Trade and Other Receivables",
+   "Other receivables"
+  ],
+  "8000260": [
+   "16.Trade and Other Receivables",
+   "Provision for bad and doubtful receivabl"
+  ],
+  "7000115": [
+   "17.Bank and Cash Balances",
+   "Kenya Commercial Bank current account"
+  ],
+  "7000185": [
+   "17.Bank and Cash Balances",
+   "Cooperative bank expenditure account"
+  ],
+  "7000190": [
+   "17.Bank and Cash Balances",
+   "Cooperative bank revenue account"
+  ],
+  "7000420": [
+   "17.Bank and Cash Balances",
+   "Cooperative bank business current accoun"
+  ],
+  "7000410": [
+   "17.Bank and Cash Balances",
+   "Cooperative bank Social Connection suppo"
+  ],
+  "7000460": [
+   "17.Bank and Cash Balances",
+   "Cooperative bank Karagita Ubsup project"
+  ],
+  "7000405": [
+   "17.Bank and Cash Balances",
+   "Cooperative bank grant account"
+  ],
+  "7000406": [
+   "17.Bank and Cash Balances",
+   "Cooperative bank Ihindu Project account"
+  ],
+  "7000400": [
+   "17.Bank and Cash Balances",
+   "Cooperative bank Raplands Project accoun"
+  ],
+  "7000456": [
+   "17.Bank and Cash Balances",
+   "Post Bank"
+  ],
+  "7000457": [
+   "17.Bank and Cash Balances",
+   "Family Bank"
+  ],
+  "7000355": [
+   "17.Bank and Cash Balances",
+   "Family Bank Relocation Project A/C"
+  ],
+  "7000462": [
+   "17.Bank and Cash Balances",
+   "CLSG 2 Escrow Account"
+  ],
+  "7000463": [
+   "17.Bank and Cash Balances",
+   "Security Collateral Account"
+  ],
+  "7000464": [
+   "17.Bank and Cash Balances",
+   "Sanitation Account"
+  ],
+  "7000459": [
+   "17.Bank and Cash Balances",
+   "Cooperative bank fixed deposit Account"
+  ],
+  "7000458": [
+   "17.Bank and Cash Balances",
+   "MPESA  335450"
+  ],
+  "7000451": [
+   "17.Bank and Cash Balances",
+   "Prepaid Kiosk paybill"
+  ],
+  "8000355": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000356": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000360": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000365": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000375": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000380": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000381": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000383": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000385": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000388": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000389": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000401": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000751": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000900": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000400": [
+   "20.Trade and Other Payables",
+   "Employee payables"
+  ],
+  "8000100": [
+   "21.Refundable Deposits and Pre",
+   "Customer deposits"
+  ],
+  "8000150": [
+   "21.Refundable Deposits and Pre",
+   "Customer deposits"
+  ],
+  "8000185": [
+   "21.Refundable Deposits and Pre",
+   "Customer deposits"
+  ],
+  "8000190": [
+   "21.Refundable Deposits and Pre",
+   "Customer deposits"
+  ],
+  "8000280": [
+   "21.Refundable Deposits and Pre",
+   "Prepayments by customers"
+  ],
+  "8000195": [
+   "21.Refundable Deposits and Pre",
+   "Retention/contract deposits"
+  ]
+ },
+ "audited": {
+  "2025": [
+   [
+    "SOPL",
+    "Operating Revenue",
+    326961810.75
+   ],
+   [
+    "SOPL",
+    "Grants Income",
+    907000
+   ],
+   [
+    "SOPL",
+    "Other Income",
+    11357751.87
+   ],
+   [
+    "SOPL",
+    "Finance income",
+    1557255.03
+   ],
+   [
+    "SOPL",
+    "Staff Costs",
+    105963134.03
+   ],
+   [
+    "SOPL",
+    "General and Operations expenses",
+    150620485.49
+   ],
+   [
+    "SOPL",
+    "Board Expenses",
+    6480108.74
+   ],
+   [
+    "SOPL",
+    "Maintenance Expenses",
+    52486786.98
+   ],
+   [
+    "SOPL",
+    "Depreciation and amortization expenses",
+    10944941.18425
+   ],
+   [
+    "SOPL",
+    "General and Operations expenses",
+    13035866.62
+   ],
+   [
+    "SOPL",
+    "Finance Costs",
+    1456546.43
+   ],
+   [
+    "SOFP",
+    "Property, plant and equipment",
+    665448891.6073959
+   ],
+   [
+    "SOFP",
+    "CA|Trade and receivable",
+    187886724.08
+   ],
+   [
+    "SOFP",
+    "Bank and cash balances",
+    74092036.36
+   ],
+   [
+    "SOFP",
+    "Ordinary share capital",
+    100000
+   ],
+   [
+    "SOFP",
+    "Capital grants and reserves",
+    760936049.47
+   ],
+   [
+    "SOFP",
+    "Retained earnings",
+    39790293.74711934
+   ],
+   [
+    "SOFP",
+    "NCL|Borrowings",
+    3475217.12
+   ],
+   [
+    "SOFP",
+    "CL|Borrowings",
+    3319717.1
+   ],
+   [
+    "SOFP",
+    "Trade and other payables",
+    89325594.6102776
+   ],
+   [
+    "SOFP",
+    "Refundable deposits and Prepayments",
+    30480780
+   ]
+  ],
+  "2024": [
+   [
+    "SOPL",
+    "Operating Revenue",
+    244086779.1
+   ],
+   [
+    "SOPL",
+    "Grants Income",
+    282250
+   ],
+   [
+    "SOPL",
+    "Other Income",
+    4034326.26
+   ],
+   [
+    "SOPL",
+    "Finance income",
+    998068.28
+   ],
+   [
+    "SOPL",
+    "Staff Costs",
+    87784908.5
+   ],
+   [
+    "SOPL",
+    "General and Operations expenses",
+    127183914.9
+   ],
+   [
+    "SOPL",
+    "Board Expenses",
+    4546758.96
+   ],
+   [
+    "SOPL",
+    "Maintenance Expenses",
+    13673659.91
+   ],
+   [
+    "SOPL",
+    "Depreciation and amortization expenses",
+    14151766.950630601
+   ],
+   [
+    "SOPL",
+    "General and Operations expenses",
+    824132.008
+   ],
+   [
+    "SOPL",
+    "Finance Costs",
+    2087298.84
+   ],
+   [
+    "SOFP",
+    "Property, plant and equipment",
+    647813913.4516457
+   ],
+   [
+    "SOFP",
+    "CA|Trade and receivable",
+    182654369.172
+   ],
+   [
+    "SOFP",
+    "Bank and cash balances",
+    63363030.78
+   ],
+   [
+    "SOFP",
+    "Ordinary share capital",
+    100000
+   ],
+   [
+    "SOFP",
+    "Capital grants and reserves",
+    714433851.07
+   ],
+   [
+    "SOFP",
+    "Retained earnings",
+    39994345.57136938
+   ],
+   [
+    "SOFP",
+    "NCL|Borrowings",
+    6876068.05
+   ],
+   [
+    "SOFP",
+    "CL|Borrowings",
+    3238583.46
+   ],
+   [
+    "SOFP",
+    "Trade and other payables",
+    98862522.92023823
+   ],
+   [
+    "SOFP",
+    "Refundable deposits and Prepayments",
+    30325942.33
+   ]
+  ]
+ }
+}

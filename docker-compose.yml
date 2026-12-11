@@ -1,0 +1,125 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    # v4.13: query statistics for the slow-query top 20 (pg_stat_statements); needs a database restart to change
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track=top", "-c", "pg_stat_statements.max=5000"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-billing}
+      POSTGRES_USER: ${POSTGRES_USER:-billing}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-billing}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-billing} -d ${POSTGRES_DB:-billing}"]
+      interval: 5s
+      retries: 20
+    # Uncomment to reach the database from Excel / Power BI / pgAdmin on this machine
+    # ports:
+    #   - "5432:5432"
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-billing}
+      DB_USER: ${POSTGRES_USER:-billing}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-billing}
+      INBOX_POLL_SECONDS: ${INBOX_POLL_SECONDS:-20}
+      USE_TRUE_ACTUAL_AVERAGE: ${USE_TRUE_ACTUAL_AVERAGE:-true}
+      SPIKE_PCT: ${SPIKE_PCT:-1.0}
+      SPIKE_MIN_M3: ${SPIKE_MIN_M3:-20}
+      DROP_PCT: ${DROP_PCT:--0.5}
+      COMPANY_NAME: ${COMPANY_NAME:-Naivasha Water And Sanitation Company Limited.}
+      COMPANY_SHORT: ${COMPANY_SHORT:-NAIVASHA WATER & SANITATION COMPANY LTD}
+      COMPANY_PHONE: ${COMPANY_PHONE:-0705 877770}
+      COMPANY_EMAIL: ${COMPANY_EMAIL:-info@naivashawater.co.ke}
+      COMPANY_PAYBILL: ${COMPANY_PAYBILL:-641771}
+      # sign-in: first administrator (otherwise the first person to open the app creates it)
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # SMS (Africa's Talking) and M-Pesa (Daraja); nothing is sent until these are set
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      # v4.7: the ports people reach (links and QR codes between the apps use them; the apps listen on 8000-8003 inside)
+      PUBLIC_APP_PORT: ${APP_PORT:-8000}
+      PUBLIC_CUSTOMER_PORT: ${CUSTOMER_PORT:-8001}
+      PUBLIC_STAFF_PORT: ${STAFF_PORT:-8002}
+      PUBLIC_CUSTOMER_APP_PORT: ${CUSTOMER_APP_PORT:-8003}
+      MAIN_URL: ${MAIN_URL:-}
+      PORTAL_URL: ${PORTAL_URL:-}
+      STAFF_APP_URL: ${STAFF_APP_URL:-}
+      CUSTOMER_APP_URL: ${CUSTOMER_APP_URL:-}
+      APP_SECRET: ${APP_SECRET:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_ID: ${WHATSAPP_PHONE_ID:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      PUSH_WEBHOOK_URL: ${PUSH_WEBHOOK_URL:-}
+      AT_USERNAME: ${AT_USERNAME:-}
+      AT_API_KEY: ${AT_API_KEY:-}
+      AT_SENDER: ${AT_SENDER:-}
+      MPESA_ENV: ${MPESA_ENV:-sandbox}
+      MPESA_CONSUMER_KEY: ${MPESA_CONSUMER_KEY:-}
+      MPESA_CONSUMER_SECRET: ${MPESA_CONSUMER_SECRET:-}
+      MPESA_SHORTCODE: ${MPESA_SHORTCODE:-}
+      MPESA_PASSKEY: ${MPESA_PASSKEY:-}
+      MPESA_CALLBACK_URL: ${MPESA_CALLBACK_URL:-}
+      MPESA_CALLBACK_TOKEN: ${MPESA_CALLBACK_TOKEN:-}
+      PORTAL_SHOW_OTP: ${PORTAL_SHOW_OTP:-false}
+      CRM_WEBHOOK_TOKEN: ${CRM_WEBHOOK_TOKEN:-}
+      # v4.11.1 security & limits
+      # addresses of a reverse proxy allowed to set X-Forwarded-For (comma list, e.g. 172.18.0.1); anything else is ignored
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+      ENABLE_API_DOCS: ${ENABLE_API_DOCS:-false}      # /docs and /openapi.json on the back office (off: they need no sign-in)
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-200}
+      DB_POOL_MAX: ${DB_POOL_MAX:-30}
+      PORTAL_SECRET: ${PORTAL_SECRET:-}
+      # v4.10.1 maps: our own routing servers (see routing/README.md; empty = not set up, the public servers answer)
+      OSRM_CAR_URL: ${OSRM_CAR_URL:-}
+      OSRM_FOOT_URL: ${OSRM_FOOT_URL:-}
+      OSRM_BIKE_URL: ${OSRM_BIKE_URL:-}
+      # optional: our own OpenFreeMap / vector tile server instead of tiles.openfreemap.org
+      # OPENFREEMAP_URL: https://tiles.example.co.ke
+    ports:
+      - "${APP_PORT:-8000}:8000"          # back office (staff on the LAN / VPN)
+      - "${CUSTOMER_PORT:-8001}:8001"     # customer website, portal & installable app (internet-facing)
+      - "${STAFF_PORT:-8002}:8002"        # technician / staff mobile app (gated by the admin's mobile-app right)
+      - "${CUSTOMER_APP_PORT:-8003}:8003" # customer mobile app (internet-facing, installable)
+    volumes:
+      - appdata:/data
+      # Files saved into ./inbox on the host are processed automatically
+      - ./inbox:/data/inbox
+
+  # ---- v4.10.1: our own routing servers (OSRM). Build the graphs first: ./routing/build.sh
+  #      then: docker compose --profile routing up -d   and set OSRM_*_URL=http://osrm-<mode>:5000 in .env
+  osrm-car: &osrm
+    image: ${OSRM_IMAGE:-ghcr.io/project-osrm/osrm-backend:${OSRM_VERSION:-v26.10.0}}
+    profiles: ["routing"]
+    restart: unless-stopped
+    command: ["osrm-routed", "--algorithm", "mld", "--max-table-size", "500", "/data/${OSM_NAME:-kenya}.osrm"]
+    volumes:
+      - ./routing/data/current/car:/data:ro
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/5000' || exit 1"]
+      interval: 30s
+      retries: 3
+  osrm-foot:
+    <<: *osrm
+    volumes:
+      - ./routing/data/current/foot:/data:ro
+  osrm-bike:
+    <<: *osrm
+    volumes:
+      - ./routing/data/current/bicycle:/data:ro
+
+volumes:
+  pgdata:
+  appdata:

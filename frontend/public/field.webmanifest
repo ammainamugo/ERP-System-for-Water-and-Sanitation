@@ -1,0 +1,2 @@
+{ "name": "Meter readings", "short_name": "Readings", "start_url": "/field", "scope": "/field", "display": "standalone",
+  "background_color": "#ffffff", "theme_color": "#17375E" }
