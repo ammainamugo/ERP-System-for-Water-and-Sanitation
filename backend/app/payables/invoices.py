@@ -116,7 +116,8 @@ def _lines_from(body: dict, o: dict | None) -> list[dict]:
             raise HTTPException(400, f"{desc}: quantity and price")
         out.append({"description": desc[:200], "qty": float(qty), "unit_price": float(price), "vat_rate": vat, "account_no": acc, "code": code,
                     "po_line": int(l["po_line"]) if l.get("po_line") else None, "wht_class": l.get("wht_class") or None,
-                    "department": l.get("department") or None, "project": l.get("project") or None})
+                    "department": l.get("department") or None, "project": l.get("project") or None,
+                    "dim6": l.get("dim6") or None})
     if not out:
         raise HTTPException(400, "Add the invoice's lines")
     return out
@@ -259,7 +260,7 @@ def _post_lines(i: dict) -> list[dict]:
         net = C.d(C.d(l["qty"]) * C.d(l["unit_price"]))
         vat = C.vat_of(net, l["vat_rate"])
         cost = net if rec else net + vat
-        dims = {"department": l.get("department"), "project": l.get("project")}
+        dims = {"department": l.get("department"), "project": l.get("project"), "dim6": l.get("dim6")}
         if o and l.get("po_line"):
             pl = next(x for x in o["lines"] if x["n"] == l["po_line"])
             accrued = C.d(C.d(l["qty"]) * O._cost(pl, rec))             # what the GRN put on goods received not invoiced

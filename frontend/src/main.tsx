@@ -63,6 +63,9 @@ const Payables = lazy(() => import("./pages/Payables"));
 const Receivables = lazy(() => import("./pages/Receivables"));
 const FixedAssets = lazy(() => import("./pages/FixedAssets"));
 const Inventory = lazy(() => import("./pages/Inventory"));
+const Fleet = lazy(() => import("./pages/Fleet"));
+const People = lazy(() => import("./pages/People"));
+const Operations = lazy(() => import("./pages/Operations"));
 const MyMaterials = lazy(() => import("./pages/Inventory").then((m) => ({ default: m.MyMaterials })));
 const Tax = lazy(() => import("./pages/Tax"));
 const Procurement = lazy(() => import("./pages/Procurement"));
@@ -184,6 +187,9 @@ function App() {
           <Route path="/finance/receivables" element={<Receivables />} />
           <Route path="/finance/fixed-assets" element={<FixedAssets />} />
           <Route path="/finance/inventory" element={<Inventory />} />
+          <Route path="/fleet" element={<Fleet />} />
+          <Route path="/people" element={<People />} />
+          <Route path="/operations" element={<Operations />} />
           <Route path="/my/materials" element={<MyMaterials />} />
           <Route path="/finance/tax" element={<Tax />} />
           <Route path="/procurement" element={<Procurement />} />

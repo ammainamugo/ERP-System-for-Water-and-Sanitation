@@ -446,6 +446,20 @@ def account_balances(accounts: list[str], as_at: date | None = None, by_dim: str
     return {r["account_no"]: _d(r["s"]) for r in rows}
 
 
+def movements(accounts: list[str], d0: date, d1: date, by_dim: str | None = None) -> dict:
+    """v4.30: debit-positive movement of accounts between two posting dates (inclusive), optionally split by a dimension
+    (dim6 / dim7 too): {account: Decimal} or {(account, value): Decimal}."""
+    if by_dim and by_dim not in ("scheme", "zone", "department", "fund", "project", "dim6", "dim7"):
+        raise ValueError(by_dim)
+    dim = f"l.{by_dim}" if by_dim else "NULL"
+    rows = db.fetch_all(f"""SELECT l.account_no, {dim} AS dimv, coalesce(sum(l.debit - l.credit), 0) s FROM gl_posting_lines l
+                            JOIN gl_postings p ON p.id=l.posting_id
+                            WHERE l.account_no = ANY(%s) AND p.posting_date BETWEEN %s AND %s GROUP BY 1, 2""", (accounts, d0, d1))
+    if by_dim:
+        return {(r["account_no"], r["dimv"]): _d(r["s"]) for r in rows}
+    return {r["account_no"]: _d(r["s"]) for r in rows}
+
+
 def debit_lines(accounts: list[str], exclude_sources: tuple = (), since: date | None = None) -> list[dict]:
     """v4.26: debit lines of standing (not reversed) postings on these accounts, with their posting's source, date and
     dimensions — what other modules put on an account (the fixed asset register capitalises them)."""

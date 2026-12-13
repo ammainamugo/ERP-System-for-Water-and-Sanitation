@@ -76,6 +76,10 @@ MODULES = {
     "fixed_assets": ("Fixed assets: register, classes and policies, capitalisation from orders and projects, depreciation runs, transfers, maintenance, GIS links, QR labels and verification counts (approve = depreciation runs, revaluations, impairments, disposals)", "Budget"),
     "procurement": ("Procurement: the annual plan, methods and thresholds, supplier prequalification, tenders and RFQs from requisition to LPO/LSO, contracts, AGPO, e-GP and PPRA exports (approve = the plan, awards, variations, prequalification, appointing committees)", "Budget"),
     "inventory": ("Inventory: stores and items, receiving against orders with inspection committees, issues to jobs, projects and assets at cost, returns, transfers, stock takes, reorder, meters by serial, the valuation method (approve = stock-take variances, a change of method)", "Budget"),
+    "fleet": ("Fleet: vehicles and plant, drivers and licences, work tickets, GPS trips, fuel and its checks, services, documents, accidents and repairs, cost per km and its allocation (approve = work tickets, the monthly allocation)", "Field operations"),
+    "hr": ("HR: establishment and positions, recruitment, staff records, contracts, appraisals, training, discipline, changes of details, exits and clearance, leave (approve = leave, changes of details)", "People"),
+    "payroll": ("Payroll: elements, standing and one-month items, statutory rates (dated, approved), monthly runs, payslips, bank, P10, SHA, NSSF and P9 files, parallel run with Business Central (approve = payroll, rates)", "People"),
+    "operations": ("Operations: works and daily plant logs, water and effluent quality, DMAs and the water balance, sewer and treatment, exhausters and the septic register, network assets, PM plans and work orders (approve = closing jobs)", "Field operations"),
     "requisitions": ("Purchase requisitions: raise them with the budget left in view (approve = approve requisitions, cancel approved ones)", "Budget"),
     "audit": ("Audit trail", "Administration"),
     "admin": ("Users, profiles & rights", "Administration"),
@@ -100,7 +104,9 @@ NEW_MODULES = {"recurring", "messaging",      # v3.11
                "receivables",                                                                                  # v4.25
                "fixed_assets",                                                                                 # v4.26
                "procurement",                                                                                  # v4.28
-               "inventory"}                                                                                    # v4.29
+               "inventory",                                                                                    # v4.29
+               "fleet",                                                                                        # v4.30
+               "hr", "payroll", "operations"}                                                                                        # v4.30
 # the approval queue is open to every signed-in user: what each person sees and can decide follows the
 # water / sewer level 1 / 2 rights above (checked in connections.decide)
 SELF_CHECKED = {"nc_approval", "my_approvals", "dms_record"}   # v4.20 dms_record: a document opens for whoever may see its record
@@ -125,7 +131,7 @@ BUILTIN_PROFILES = {
         documents="vaedp", dashboard="v", cis_accounts="v", customers="v", adjustments="v", payments="v", gl="v", crm_tickets="v")),
     "Finance manager": ("Approves re-allocations, reversals and refunds up to KES 500,000, releases refunds, guarantee credits, reconciliation", _r(mobile_app="v", bank_recon="vaep", 
         dashboard="v", reports="v", analysis="v", cis_accounts="v", cis_invoices="v", payments="vep", refunds="vep", revenue_l2="vp", adjustments="vp", debt="v",
-        integrity="v", collections_l2="vp", cash="vp", imprest="va", budget="vp", requisitions="vp", payables="vp", receivables="vp", fixed_assets="vp", tax="vp", procurement="vp", inventory="vp")),
+        integrity="v", collections_l2="vp", cash="vp", imprest="va", budget="vp", requisitions="vp", payables="vp", receivables="vp", fixed_assets="vp", tax="vp", procurement="vp", inventory="vp", fleet="vp", payroll="vp", operations="v")),
     "Billing officer": ("Readings, billing drafts, invoices, accounts", _r(
         crm_tickets="vae", adjustments="vae", recurring="v", messaging="va", dashboard="v", data="vae", analysis="vae", reports="v", cis_accounts="vae", cis_readings="vae", cis_billing="va",
         cis_invoices="va", map="v", customers="v", payments="v", field="v", disconnections="v", debt="v", meters="v")),
@@ -183,8 +189,27 @@ BUILTIN_PROFILES = {
         inventory="vae", payables="v", meters="v", requisitions="va", dashboard="v", reports="v", documents="va", mobile_app="v")),
     "Inventory accountant": ("The stores ledger: tie-out to the GL, valuation, reorder requisitions, approves stock-take variances; proposes a change of method", _r(
         inventory="vaep", payables="v", gl="v", requisitions="va", dashboard="v", reports="v", documents="va")),
-    "Head of department": ("Raises and approves the department's requisitions with the budget in view; imprests", _r(
-        requisitions="vaep", budget="v", imprest="va", dashboard="v", reports="v", mobile_app="v")),
+    "Transport officer": ("Runs the fleet: approves trip requests with a vehicle and a driver, fuel and its flags, services, documents, accidents, the monthly cost allocation (finance approves it)", _r(
+        fleet="vaep", requisitions="va", payables="v", gl="v", dashboard="v", reports="v", documents="va", mobile_app="v", map="v")),
+    "Driver": ("Drives on work tickets: starts and closes trips with the odometer on the phone", _r(
+        requisitions="va", dashboard="v", mobile_app="v", map="v")),
+    "Head of department": ("Raises and approves the department's requisitions with the budget in view; imprests; approves the team's leave", _r(
+        requisitions="vaep", budget="v", imprest="va", dashboard="v", reports="v", mobile_app="v", hr="p")),
+    "HR officer": ("Staff records, recruitment, contracts, leave, exits and clearance; approves another officer's changes of details", _r(
+        hr="vaep", payroll="v", documents="va", dashboard="v", reports="v", mobile_app="v", requisitions="va")),
+    "HR manager": ("The establishment, hiring, discipline; approves leave, changes of details and exits", _r(
+        hr="vaedp", payroll="vp", documents="vaep", dashboard="v", reports="v", mobile_app="v", requisitions="vap", gl="v")),
+    "Payroll officer": ("Prepares the monthly payroll, the statutory files and the parallel run; proposes rate changes (others approve)", _r(
+        payroll="vae", hr="v", receivables="v", tax="v", gl="v", cash="v", documents="va", dashboard="v", reports="v", mobile_app="v")),
+    "Plant operator": ("Logs the works or borehole every morning (bulk meter, pumps, power, chemicals) and the water-quality tests", _r(
+        operations="va", dashboard="v", mobile_app="v", map="v", requisitions="va")),
+    "Operations engineer": ("Production, quality, the water balance, sewer and treatment, exhausters, assets, PM plans; closes work orders", _r(
+        operations="vaep", crm_tickets="vae", inventory="v", fleet="va", fixed_assets="v", gl="v", dashboard="v", reports="v", mobile_app="v", map="v",
+        documents="va", requisitions="vap")),
+    "Maintenance technician": ("Work orders on the phone: photos, labour, findings; materials from the store", _r(
+        operations="va", dashboard="v", mobile_app="v", map="v", requisitions="va")),
+    "Sanitation officer": ("Exhauster bookings, quotes, payments and the truck schedule; the septic register; sewer jobs", _r(
+        operations="vae", cis_accounts="v", cis_invoices="va", payments="v", fleet="v", crm_tickets="vae", dashboard="v", mobile_app="v", map="v", requisitions="va")),
     "Tax accountant": ("Prepares the VAT and withholding returns from the registers, reconciles them to iTax, files, raises payment slips and records payments (others approve)", _r(
         tax="vae", payables="v", receivables="v", cash="v", gl="v", dashboard="v", reports="v", documents="va", cis_invoices="v")),
     "Tax adviser": ("Approves the eTIMS item map; reviews eTIMS signing, iTax reconciliation and KRA checks", _r(
@@ -219,6 +244,13 @@ ROUTES = [
     (r"^/api/payables", "payables"),                                   # v4.24: payables
     (r"^/api/receivables/my", "imprest"),                              # v4.25: my staff debts and advance requests
     (r"^/api/receivables", "receivables"),                             # v4.25: receivables (non-water)
+    (r"^/api/people/my/", "requisitions"),                             # v4.31: my payslips, leave and details
+    (r"^/api/people/payroll", "payroll"),                              # v4.31: payroll
+    (r"^/api/people", "hr"),                                           # v4.31: HR and leave
+    (r"^/api/ops/my/", "requisitions"),                                # v4.31: a driver's / technician's own jobs (checked in code)
+    (r"^/api/ops", "operations"),                                      # v4.31: operations
+    (r"^/api/fleet/my/", "requisitions"),                              # v4.30: anyone asks for a trip; drivers start and close their own
+    (r"^/api/fleet", "fleet"),                                         # v4.30: fleet
     (r"^/api/inventory/my/", "requisitions"),                          # v4.29: anyone asks the store for materials / signs an inspection they sit on
     (r"^/api/inventory", "inventory"),                                 # v4.29: inventory
     (r"^/api/fixed-assets", "fixed_assets"),                            # v4.26: fixed assets

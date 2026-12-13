@@ -449,5 +449,13 @@ def touch_seen(asset_id: int, by: str, condition: str | None, lat=None, lon=None
     (conn.execute(sql, args) if conn is not None else db.execute(sql, args))
 
 
+def depreciation_between(asset_no: str, d0, d1) -> Decimal:
+    """v4.30: the depreciation posted for one asset in a period (the fleet adds it to a vehicle's cost per km)."""
+    r = db.fetch_one("""SELECT coalesce(sum(e.accdep), 0) d FROM fa_events e JOIN fa_assets a ON a.id=e.asset_id
+                        WHERE upper(a.asset_no)=upper(%s) AND e.kind='DEPRECIATE' AND e.status='POSTED' AND e.event_date BETWEEN %s AND %s""",
+                     (asset_no, d0, d1))
+    return Decimal(str(r["d"] or 0))
+
+
 def plain_dt(x):
     return x.isoformat() if isinstance(x, (date, datetime)) else x

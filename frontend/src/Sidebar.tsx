@@ -38,7 +38,9 @@ export const NAV: Group[] = [
     "Collection",
     ["/cis/collections/dashboard", "Collections performance"], ["/reports/collections", "Collections"], ["/reports/aging", "Debt ageing"], ["/reports/nonpaying", "Billed, not paying"]] },
   { key: "field", label: "Field", icon: "target", links: [
-    ["/cis/meters", "Meters & store"], ["/cis/sewer-works", "Sewer works"], ["/cis/repairs", "Repairs & materials"], ["/cis/map", "Meter map"], ["/apps", "Apps & portals"]] },
+    ["/operations", "Operations"], ["/cis/meters", "Meters & store"], ["/cis/sewer-works", "Sewer works"], ["/cis/repairs", "Repairs & materials"], ["/cis/map", "Meter map"], ["/fleet", "Fleet"], ["/apps", "Apps & portals"]] },
+  { key: "people", label: "People", icon: "users", links: [
+    ["/people", "Staff, leave & HR"], ["/people?tab=payroll", "Payroll"]] },
   { key: "data", label: "Data", icon: "database", links: [["/uploads", "Upload data"], ["/monthly", "Monthly data"]] },
   { key: "finance", label: "Finance", icon: "wallet", links: [
     ["/finance/ledger", "General ledger"], ["/budget/posting", "Posting to the ledger"], ["/budget/statements", "Financial statements"],

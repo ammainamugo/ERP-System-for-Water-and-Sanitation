@@ -28,7 +28,7 @@ async def _lifespan(_app):
 
 # v4.11.1: the API map (/docs, /openapi.json) is served only when switched on (it lists every endpoint, without sign-in)
 _DOCS = os.getenv("ENABLE_API_DOCS", "").lower() in ("1", "true", "yes")
-app = FastAPI(title="Billing Analysis System", version="4.29.0",
+app = FastAPI(title="Billing Analysis System", version="4.31.0",
               docs_url="/docs" if _DOCS else None, redoc_url="/redoc" if _DOCS else None, openapi_url="/openapi.json" if _DOCS else None,
               lifespan=_lifespan)
 app.include_router(monthly.router)
@@ -62,6 +62,13 @@ from .fixedassets import api as fixedassets_api  # noqa: E402 - v4.26: fixed ass
 app.include_router(fixedassets_api.router)
 from .inventory import api as inventory_api  # noqa: E402 - v4.29: inventory
 app.include_router(inventory_api.router)
+from .fleet import api as fleet_api  # noqa: E402 - v4.30: fleet
+app.include_router(fleet_api.router)
+from .people import api as people_api  # noqa: E402 - v4.31: HR, payroll, leave
+app.include_router(people_api.router)
+from .operations import api as ops_api  # noqa: E402 - v4.31: production, sewer, exhausters, maintenance
+app.include_router(ops_api.router)
+app.include_router(ops_api.public)
 from .tax import api as tax_api  # noqa: E402 - v4.27: tax returns and the tax calendar
 app.include_router(tax_api.router)
 from .procurement import api as procurement_api  # noqa: E402 - v4.28: procurement

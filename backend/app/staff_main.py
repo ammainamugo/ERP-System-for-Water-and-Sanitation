@@ -30,9 +30,12 @@ ALLOWED = ("/api/auth/", "/api/health", "/api/mobile/", "/api/cis/field", "/api/
            "/api/budget/requisitions",
            "/api/receivables/my",
            "/api/fixed-assets/scan/", "/api/fixed-assets/counts", "/api/fixed-assets/assets/",
-           "/api/inventory/my/", "/api/inventory/scan/", "/api/inventory/requests", "/api/inventory/counts", "/api/inventory/costs")   # v4.29             # v4.26: scan a label, verify, record maintenance                                                           # v4.25: my staff debts on the phone                                                      # v4.23: requisitions on the phone
+           "/api/inventory/my/", "/api/inventory/scan/", "/api/inventory/requests", "/api/inventory/counts", "/api/inventory/costs",   # v4.29
+           "/api/fleet/my/",
+           "/api/people/my/",                                                              # v4.31: payslips, P9, leave, my details
+           "/api/ops/my/", "/api/ops/logs", "/api/ops/tests", "/api/ops/works", "/api/ops/params")   # v4.31: driver and technician jobs, plant logs                                                               # v4.30             # v4.26: scan a label, verify, record maintenance                                                           # v4.25: my staff debts on the phone                                                      # v4.23: requisitions on the phone
 
-app = FastAPI(title="Employee mobile app", version="4.29.0", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Employee mobile app", version="4.31.0", docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(mobile.router)
 from . import maps as _maps  # noqa: E402
 app.include_router(_maps.public)
@@ -60,6 +63,12 @@ from .fixedassets import api as _fa_api  # noqa: E402  v4.26: asset scan and ver
 app.include_router(_fa_api.router)
 from .inventory import api as _inv_api  # noqa: E402  v4.29: materials requests, issuing by scanning, stock takes on the phone
 app.include_router(_inv_api.router)
+from .fleet import api as _fleet_api  # noqa: E402  v4.30: trips on the phone
+app.include_router(_fleet_api.router)
+from .people import api as _people_api  # noqa: E402  v4.31: me (payslips, leave)
+app.include_router(_people_api.router)
+from .operations import api as _ops_api  # noqa: E402  v4.31: plant logs, exhauster and work-order jobs
+app.include_router(_ops_api.router)
 
 
 class Gate:

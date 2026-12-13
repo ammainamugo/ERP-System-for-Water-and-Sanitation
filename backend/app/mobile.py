@@ -28,6 +28,10 @@ FEATURES = {
     "map": ("Map", "Meters and work near me", [("map", "view")]),
     "materials": ("Materials", "Ask the store for fittings for a job; see what was issued and the job's cost", [("requisitions", "add")]),
     "stores": ("Stores", "Issue requests by scanning bin labels and meter serials; count a store", [("inventory", "add")]),
+    "myhr": ("My HR", "My payslips, P9, leave balances and requests (with a relief officer), the team calendar, changes to my details", [("requisitions", "add")]),
+    "plant": ("Plant log", "The daily log of a works or borehole (bulk meter, pump hours, power, chemicals) and water-quality tests", [("operations", "add")]),
+    "work": ("Work", "My work orders (photos before and after, labour, findings) and exhauster trips (pickup and discharge with GPS and photos)", [("requisitions", "add")]),
+    "trips": ("Trips", "Ask for a vehicle; drivers start and close their trips with the odometer", [("requisitions", "add")]),
     "assets": ("Assets", "Scan an asset's QR label: cost, age, book value, maintenance; verification counts with GPS and photo", [("fixed_assets", "view")]),
 }
 

@@ -4811,3 +4811,771 @@ CREATE INDEX IF NOT EXISTS ix_inv_transfers_to ON inv_transfers (to_store);
 CREATE INDEX IF NOT EXISTS ix_inv_inspections_store ON inv_inspections (store);
 CREATE INDEX IF NOT EXISTS ix_inv_requests_store ON inv_requests (store);
 CREATE INDEX IF NOT EXISTS ix_inv_counts_store ON inv_counts (store);
+
+-- ============================================================================================ v4.30: fleet (roadmap module 11c)
+-- Every vehicle's cost per kilometre, and every litre of fuel accounted for.
+CREATE SEQUENCE IF NOT EXISTS fleet_seq;
+CREATE TABLE IF NOT EXISTS fleet_settings (
+    key         TEXT PRIMARY KEY,
+    value       JSONB,
+    updated_by  TEXT,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS fleet_vehicles (
+    id            SERIAL PRIMARY KEY,
+    reg_no        TEXT NOT NULL UNIQUE,
+    kind          TEXT NOT NULL DEFAULT 'VEHICLE' CHECK (kind IN ('VEHICLE', 'PICKUP', 'MOTORBIKE', 'EXHAUSTER', 'BOWSER', 'TRUCK', 'PLANT', 'GENERATOR')),
+    make          TEXT,
+    model         TEXT,
+    year          INTEGER,
+    fuel_type     TEXT NOT NULL DEFAULT 'DIESEL' CHECK (fuel_type IN ('DIESEL', 'PETROL', 'ELECTRIC')),
+    tank_litres   NUMERIC,
+    meter         TEXT NOT NULL DEFAULT 'KM' CHECK (meter IN ('KM', 'HOURS')),
+    expected_l100 NUMERIC,                                   -- litres per 100 km (or per 100 hours for plant)
+    odo_reading   NUMERIC NOT NULL DEFAULT 0,                -- the last odometer (or hour-meter) read by a person
+    odo_read_at   TIMESTAMPTZ NOT NULL DEFAULT now(),        -- GPS kilometres after this are added to it
+    asset_no      TEXT,                                      -- the fixed asset (depreciation joins its cost per km)
+    department    TEXT,
+    station       TEXT,
+    driver        TEXT,                                      -- the usual driver / custodian
+    gps_unit      TEXT,                                      -- the tracker's id on the tracking platform
+    fuel_card     TEXT,
+    status        TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'IN_REPAIR', 'GROUNDED', 'DISPOSED')),
+    note          TEXT,
+    created_by    TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS fleet_drivers (
+    username      TEXT PRIMARY KEY,
+    full_name     TEXT NOT NULL,
+    phone         TEXT,
+    licence_no    TEXT,
+    licence_classes TEXT,
+    licence_expiry DATE,
+    active        BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_by    TEXT,
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS fleet_documents (
+    id            SERIAL PRIMARY KEY,
+    vehicle_id    INTEGER NOT NULL REFERENCES fleet_vehicles (id),
+    kind          TEXT NOT NULL CHECK (kind IN ('INSURANCE', 'INSPECTION', 'ROAD_LICENCE', 'SPEED_GOVERNOR', 'TRACKER', 'OTHER')),
+    number        TEXT,
+    provider      TEXT,
+    starts_on     DATE,
+    expires_on    DATE NOT NULL,
+    amount        NUMERIC(16,2),
+    created_by    TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_fleet_documents_vehicle ON fleet_documents (vehicle_id, kind, expires_on);
+CREATE TABLE IF NOT EXISTS fleet_schedules (
+    id            SERIAL PRIMARY KEY,
+    vehicle_id    INTEGER NOT NULL REFERENCES fleet_vehicles (id),
+    name          TEXT NOT NULL,
+    every_km      NUMERIC,                                   -- or hours, for plant
+    every_days    INTEGER,
+    last_km       NUMERIC NOT NULL DEFAULT 0,
+    last_date     DATE,
+    active        BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE INDEX IF NOT EXISTS ix_fleet_schedules_vehicle ON fleet_schedules (vehicle_id);
+CREATE TABLE IF NOT EXISTS fleet_services (
+    id            SERIAL PRIMARY KEY,
+    vehicle_id    INTEGER NOT NULL REFERENCES fleet_vehicles (id),
+    schedule_id   INTEGER REFERENCES fleet_schedules (id),
+    done_on       DATE NOT NULL,
+    odometer      NUMERIC,
+    description   TEXT NOT NULL,
+    cost          NUMERIC(16,2),
+    supplier      TEXT,
+    invoice_ref   TEXT,                                      -- the supplier invoice in payables (its cost posts there, by vehicle)
+    created_by    TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_fleet_services_vehicle ON fleet_services (vehicle_id);
+CREATE INDEX IF NOT EXISTS ix_fleet_services_schedule ON fleet_services (schedule_id);
+CREATE TABLE IF NOT EXISTS fleet_incidents (
+    id            SERIAL PRIMARY KEY,
+    no            TEXT NOT NULL UNIQUE,
+    vehicle_id    INTEGER NOT NULL REFERENCES fleet_vehicles (id),
+    kind          TEXT NOT NULL CHECK (kind IN ('ACCIDENT', 'BREAKDOWN', 'REPAIR', 'THEFT')),
+    occurred_at   TIMESTAMPTZ NOT NULL,
+    driver        TEXT,
+    place         TEXT,
+    description   TEXT NOT NULL,
+    police_ob     TEXT,
+    third_party   TEXT,
+    estimate      NUMERIC(16,2),
+    actual        NUMERIC(16,2),
+    insurer_claim TEXT,
+    recovered     NUMERIC(16,2),
+    days_off_road INTEGER,
+    status        TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'CLOSED')),
+    created_by    TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    closed_by     TEXT,
+    closed_at     TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS ix_fleet_incidents_vehicle ON fleet_incidents (vehicle_id);
+-- work tickets: a trip asked for, approved with a vehicle and a driver, driven, closed with the odometer
+CREATE TABLE IF NOT EXISTS fleet_tickets (
+    id            SERIAL PRIMARY KEY,
+    no            TEXT NOT NULL UNIQUE,
+    vehicle_id    INTEGER REFERENCES fleet_vehicles (id),
+    driver        TEXT,
+    requested_by  TEXT NOT NULL,
+    purpose       TEXT NOT NULL,
+    destination   TEXT,
+    target_kind   TEXT NOT NULL CHECK (target_kind IN ('JOB', 'WORK', 'PROJECT', 'DEPT', 'EXHAUSTER')),
+    target        TEXT NOT NULL,
+    department    TEXT,
+    project       TEXT,
+    depart_at     TIMESTAMPTZ NOT NULL,
+    return_by     TIMESTAMPTZ,
+    status        TEXT NOT NULL DEFAULT 'REQUESTED' CHECK (status IN ('REQUESTED', 'APPROVED', 'OUT', 'CLOSED', 'REJECTED', 'CANCELLED')),
+    approved_by   TEXT,
+    approved_at   TIMESTAMPTZ,
+    odo_out       NUMERIC,
+    odo_in        NUMERIC,
+    out_at        TIMESTAMPTZ,
+    in_at         TIMESTAMPTZ,
+    km            NUMERIC,                                   -- by the odometer
+    gps_km        NUMERIC,                                   -- by the trips matched to it
+    note          TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_fleet_tickets_vehicle ON fleet_tickets (vehicle_id, out_at);
+CREATE INDEX IF NOT EXISTS ix_fleet_tickets_status ON fleet_tickets (status);
+CREATE TABLE IF NOT EXISTS fleet_trips (
+    id            BIGSERIAL PRIMARY KEY,
+    source        TEXT NOT NULL,                             -- WIALON, GPS_SIM, CSV
+    ext_id        TEXT NOT NULL,
+    vehicle_id    INTEGER NOT NULL REFERENCES fleet_vehicles (id),
+    started_at    TIMESTAMPTZ NOT NULL,
+    ended_at      TIMESTAMPTZ NOT NULL,
+    start_lat     NUMERIC, start_lon NUMERIC, end_lat NUMERIC, end_lon NUMERIC,
+    km            NUMERIC NOT NULL,
+    max_speed     NUMERIC,
+    idle_min      NUMERIC,
+    path          JSONB,                                     -- [[lat, lon], ...] simplified
+    ticket_id     INTEGER REFERENCES fleet_tickets (id),
+    imported_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (source, ext_id)
+);
+CREATE INDEX IF NOT EXISTS ix_fleet_trips_vehicle ON fleet_trips (vehicle_id, started_at);
+CREATE INDEX IF NOT EXISTS ix_fleet_trips_ticket ON fleet_trips (ticket_id);
+CREATE TABLE IF NOT EXISTS fleet_fuel (
+    id            BIGSERIAL PRIMARY KEY,
+    source        TEXT NOT NULL,                             -- CARD, PESAPAL, MANUAL
+    ext_id        TEXT NOT NULL,
+    batch         TEXT NOT NULL,
+    vehicle_id    INTEGER NOT NULL REFERENCES fleet_vehicles (id),
+    driver        TEXT,
+    at            TIMESTAMPTZ NOT NULL,
+    litres        NUMERIC NOT NULL,
+    amount        NUMERIC(16,2) NOT NULL,
+    station       TEXT,
+    odometer      NUMERIC,
+    card_no       TEXT,
+    flags         JSONB NOT NULL DEFAULT '[]',
+    status        TEXT NOT NULL DEFAULT 'OK' CHECK (status IN ('OK', 'FLAGGED', 'CLEARED')),
+    cleared_by    TEXT,
+    clear_note    TEXT,
+    posting_id    INTEGER,
+    imported_by   TEXT NOT NULL,
+    imported_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (source, ext_id)
+);
+CREATE INDEX IF NOT EXISTS ix_fleet_fuel_vehicle ON fleet_fuel (vehicle_id, at);
+CREATE TABLE IF NOT EXISTS fleet_tank (
+    id            BIGSERIAL PRIMARY KEY,
+    vehicle_id    INTEGER NOT NULL REFERENCES fleet_vehicles (id),
+    at            TIMESTAMPTZ NOT NULL,
+    litres        NUMERIC NOT NULL,
+    UNIQUE (vehicle_id, at)
+);
+CREATE TABLE IF NOT EXISTS fleet_alloc_runs (
+    id            SERIAL PRIMARY KEY,
+    run_no        TEXT NOT NULL UNIQUE,
+    period        DATE NOT NULL,
+    status        TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'POSTED', 'REVERSED', 'CANCELLED')),
+    vehicles      JSONB NOT NULL,                            -- per vehicle: pool, km, rate
+    lines         JSONB NOT NULL,                            -- per ticket: km, amount, target
+    total         NUMERIC(16,2) NOT NULL,
+    posting_id    INTEGER,
+    created_by    TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    approved_by   TEXT,
+    approved_at   TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_fleet_alloc_period ON fleet_alloc_runs (period) WHERE status IN ('DRAFT', 'POSTED');
+INSERT INTO gl_accounts (account_no, name, kind, class, class_set, sort, provisional, origin) VALUES
+    ('P-1135', 'Fuel wallet: Pesapal Drive prepaid (provisional)', 'POSTING', 'ASSET', TRUE, 9046, TRUE, 'ERP'),
+    ('P-2140', 'Fuel cards payable (provisional)', 'POSTING', 'LIABILITY', TRUE, 9047, TRUE, 'ERP'),
+    ('P-6710', 'Fuel and oil (provisional)', 'POSTING', 'EXPENSE', TRUE, 9048, TRUE, 'ERP'),
+    ('P-6720', 'Vehicle repairs, servicing and tyres (provisional)', 'POSTING', 'EXPENSE', TRUE, 9049, TRUE, 'ERP'),
+    ('P-6730', 'Vehicle insurance and licences (provisional)', 'POSTING', 'EXPENSE', TRUE, 9050, TRUE, 'ERP'),
+    ('P-6750', 'Transport charged to jobs and repairs (provisional)', 'POSTING', 'EXPENSE', TRUE, 9051, TRUE, 'ERP'),
+    ('P-6760', 'Transport charged to departments (provisional)', 'POSTING', 'EXPENSE', TRUE, 9052, TRUE, 'ERP'),
+    ('P-6770', 'Exhauster trips: transport cost (provisional)', 'POSTING', 'EXPENSE', TRUE, 9053, TRUE, 'ERP'),
+    ('P-6790', 'Fleet costs recovered (provisional)', 'POSTING', 'EXPENSE', TRUE, 9054, TRUE, 'ERP')
+ON CONFLICT (account_no) DO NOTHING;
+-- the vehicle dimension: dimension 6, while finance has not given it another use
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM gl_settings WHERE key = 'v430_vehicle_dim') THEN
+        UPDATE gl_dimensions SET label = 'Vehicle', active = TRUE, updated_by = 'v4.30'
+         WHERE code = 'dim6' AND label = 'Dimension 6' AND NOT EXISTS (SELECT 1 FROM gl_posting_lines WHERE dim6 IS NOT NULL LIMIT 1);
+        INSERT INTO gl_settings (key, value, updated_by) VALUES ('v430_vehicle_dim', 'true', 'v4.30');
+    END IF;
+END $$;
+INSERT INTO dms_types (code, label, category, retention_years, retention_from, confidential, watermark, note, builtin, updated_by) VALUES
+ ('FLEET_DOC','Vehicle document (logbook, insurance, inspection)','TECHNICAL',7,'RECORD_CLOSED',FALSE,FALSE,NULL,TRUE,'v4.30'),
+ ('FLEET_INCIDENT','Accident / repair report, police abstract, photos','TECHNICAL',7,'FY_END',FALSE,FALSE,NULL,TRUE,'v4.30')
+ON CONFLICT (code) DO NOTHING;
+
+-- ============================================================================================ v4.31: people (roadmap module 12)
+-- One true staff record from offer letter to exit; payroll that matches Business Central to the shilling; leave everyone trusts.
+CREATE SEQUENCE IF NOT EXISTS hr_seq;
+CREATE TABLE IF NOT EXISTS hr_settings (key TEXT PRIMARY KEY, value JSONB, updated_by TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+-- statutory rates as dated data: a change is data entry (with its source and approver), never a code change
+CREATE TABLE IF NOT EXISTS stat_rates (
+    id            SERIAL PRIMARY KEY,
+    code          TEXT NOT NULL CHECK (code IN ('PAYE_BANDS', 'PERSONAL_RELIEF', 'SHIF', 'NSSF', 'AHL', 'NITA')),
+    effective_from DATE NOT NULL,
+    value         JSONB NOT NULL,
+    source        TEXT,                                      -- Finance Act, gazette notice, circular
+    reference     TEXT,
+    status        TEXT NOT NULL DEFAULT 'PROPOSED' CHECK (status IN ('PROPOSED', 'APPROVED', 'REJECTED')),
+    proposed_by   TEXT NOT NULL,
+    proposed_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    approved_by   TEXT,
+    approved_at   TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_stat_rates ON stat_rates (code, effective_from) WHERE status IN ('PROPOSED', 'APPROVED');
+CREATE TABLE IF NOT EXISTS hr_positions (
+    id            SERIAL PRIMARY KEY,
+    code          TEXT NOT NULL UNIQUE,
+    title         TEXT NOT NULL,
+    department    TEXT,
+    grade         TEXT,
+    approved      INTEGER NOT NULL DEFAULT 1 CHECK (approved >= 0),   -- approved establishment
+    profile       TEXT,                                      -- the system profile a holder gets on day one
+    active        BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE TABLE IF NOT EXISTS hr_employees (
+    id            SERIAL PRIMARY KEY,
+    staff_no      TEXT NOT NULL UNIQUE,
+    full_name     TEXT NOT NULL,
+    id_no         TEXT NOT NULL,
+    kra_pin       TEXT,
+    nssf_no       TEXT,
+    sha_no        TEXT,
+    phone         TEXT,
+    email         TEXT,
+    dob           DATE,
+    gender        TEXT,
+    position_id   INTEGER REFERENCES hr_positions (id),
+    department    TEXT,
+    grade         TEXT,
+    hire_date     DATE NOT NULL,
+    contract_type TEXT NOT NULL DEFAULT 'PERMANENT' CHECK (contract_type IN ('PERMANENT', 'CONTRACT', 'CASUAL', 'INTERN')),
+    contract_end  DATE,
+    status        TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'SUSPENDED', 'EXITED')),
+    exit_date     DATE,
+    exit_reason   TEXT,
+    username      TEXT,
+    basic_pay     NUMERIC(16,2) NOT NULL DEFAULT 0,
+    bank          JSONB,                                     -- {bank, bank_code, branch, account_no, account_name}
+    next_of_kin   JSONB,
+    qualifications JSONB,
+    iprs          JSONB,                                     -- the result only: {ok, at, name_match}
+    created_by    TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_hr_employees_id ON hr_employees (id_no);
+CREATE INDEX IF NOT EXISTS ix_hr_employees_position ON hr_employees (position_id);
+CREATE TABLE IF NOT EXISTS hr_changes (
+    id            SERIAL PRIMARY KEY,
+    no            TEXT NOT NULL UNIQUE,
+    employee_id   INTEGER NOT NULL REFERENCES hr_employees (id),
+    kind          TEXT NOT NULL CHECK (kind IN ('BANK', 'DETAILS')),
+    before        JSONB,
+    after         JSONB NOT NULL,
+    status        TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+    requested_by  TEXT NOT NULL,
+    requested_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    decided_by    TEXT,
+    decided_at    TIMESTAMPTZ,
+    note          TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_hr_changes_emp ON hr_changes (employee_id);
+CREATE TABLE IF NOT EXISTS hr_vacancies (
+    id            SERIAL PRIMARY KEY,
+    no            TEXT NOT NULL UNIQUE,
+    position_id   INTEGER NOT NULL REFERENCES hr_positions (id),
+    status        TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'FILLED', 'CANCELLED')),
+    note          TEXT,
+    opened_by     TEXT NOT NULL,
+    opened_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_hr_vacancies_pos ON hr_vacancies (position_id);
+CREATE TABLE IF NOT EXISTS hr_candidates (
+    id            SERIAL PRIMARY KEY,
+    vacancy_id    INTEGER NOT NULL REFERENCES hr_vacancies (id),
+    full_name     TEXT NOT NULL,
+    id_no         TEXT,
+    phone         TEXT,
+    email         TEXT,
+    stage         TEXT NOT NULL DEFAULT 'APPLIED' CHECK (stage IN ('APPLIED', 'SHORTLISTED', 'INTERVIEWED', 'OFFERED', 'HIRED', 'REJECTED')),
+    score         NUMERIC,
+    note          TEXT,
+    employee_id   INTEGER,
+    updated_by    TEXT,
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_hr_candidates_vac ON hr_candidates (vacancy_id);
+CREATE TABLE IF NOT EXISTS hr_exits (
+    id            SERIAL PRIMARY KEY,
+    employee_id   INTEGER NOT NULL REFERENCES hr_employees (id),
+    exit_date     DATE NOT NULL,
+    reason        TEXT NOT NULL,
+    clearance     JSONB NOT NULL DEFAULT '{}',              -- {STORES: {by, at, note}, ICT: …, FINANCE: …}
+    terminal_dues JSONB,
+    status        TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'CLEARED')),
+    created_by    TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_hr_exits_emp ON hr_exits (employee_id);
+CREATE TABLE IF NOT EXISTS hr_records (                     -- appraisals, training, discipline, contracts: one history per person
+    id            SERIAL PRIMARY KEY,
+    employee_id   INTEGER NOT NULL REFERENCES hr_employees (id),
+    kind          TEXT NOT NULL CHECK (kind IN ('APPRAISAL', 'TRAINING', 'DISCIPLINE', 'CONTRACT', 'NOTE')),
+    title         TEXT NOT NULL,
+    starts_on     DATE,
+    ends_on       DATE,
+    score         NUMERIC,
+    detail        JSONB,
+    status        TEXT,
+    created_by    TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_hr_records_emp ON hr_records (employee_id, kind);
+-- payroll
+CREATE TABLE IF NOT EXISTS pay_elements (
+    code          TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    kind          TEXT NOT NULL CHECK (kind IN ('EARNING', 'BENEFIT', 'DEDUCTION')),
+    taxable       BOOLEAN NOT NULL DEFAULT TRUE,
+    pensionable   BOOLEAN NOT NULL DEFAULT FALSE,
+    account_no    TEXT,                                      -- deductions: who it is owed to
+    sort          INTEGER NOT NULL DEFAULT 100,
+    builtin       BOOLEAN NOT NULL DEFAULT FALSE
+);
+INSERT INTO pay_elements (code, name, kind, taxable, pensionable, account_no, sort, builtin) VALUES
+    ('BASIC', 'Basic salary', 'EARNING', TRUE, TRUE, NULL, 1, TRUE),
+    ('HOUSE', 'House allowance', 'EARNING', TRUE, FALSE, NULL, 10, TRUE),
+    ('COMMUTER', 'Commuter allowance', 'EARNING', TRUE, FALSE, NULL, 11, TRUE),
+    ('ACTING', 'Acting allowance', 'EARNING', TRUE, FALSE, NULL, 12, TRUE),
+    ('OVERTIME', 'Overtime', 'EARNING', TRUE, FALSE, NULL, 20, TRUE),
+    ('ARREARS', 'Salary arrears', 'EARNING', TRUE, FALSE, NULL, 21, TRUE),
+    ('TERMINAL', 'Terminal dues (leave days, notice)', 'EARNING', TRUE, FALSE, NULL, 22, TRUE),
+    ('BIK', 'Benefits in kind (car, housing)', 'BENEFIT', TRUE, FALSE, NULL, 30, TRUE),
+    ('UNPAID_LEAVE', 'Unpaid leave', 'DEDUCTION', FALSE, FALSE, NULL, 40, TRUE),
+    ('SACCO', 'SACCO savings and loans', 'DEDUCTION', FALSE, FALSE, 'P-2280', 60, TRUE),
+    ('UNION', 'Union dues', 'DEDUCTION', FALSE, FALSE, 'P-2280', 61, TRUE),
+    ('HELB', 'HELB loan', 'DEDUCTION', FALSE, FALSE, 'P-2280', 62, TRUE),
+    ('STAFF_LOAN', 'Staff advance / loan (receivables)', 'DEDUCTION', FALSE, FALSE, 'P-2240', 70, TRUE)
+ON CONFLICT (code) DO NOTHING;
+CREATE TABLE IF NOT EXISTS pay_recurring (                  -- standing elements: allowances and deductions month after month
+    id            SERIAL PRIMARY KEY,
+    employee_id   INTEGER NOT NULL REFERENCES hr_employees (id),
+    code          TEXT NOT NULL REFERENCES pay_elements (code),
+    amount        NUMERIC(16,2) NOT NULL,
+    from_period   DATE NOT NULL,
+    to_period     DATE,
+    reference     TEXT,
+    created_by    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_pay_recurring_emp ON pay_recurring (employee_id);
+CREATE INDEX IF NOT EXISTS ix_pay_recurring_code ON pay_recurring (code);
+CREATE TABLE IF NOT EXISTS pay_inputs (                     -- one month only: overtime, arrears, terminal dues, unpaid leave
+    id            SERIAL PRIMARY KEY,
+    period        DATE NOT NULL,
+    employee_id   INTEGER NOT NULL REFERENCES hr_employees (id),
+    code          TEXT NOT NULL REFERENCES pay_elements (code),
+    amount        NUMERIC(16,2) NOT NULL,
+    note          TEXT,
+    source        TEXT,                                      -- LEAVE:…, EXIT:…, typed
+    created_by    TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_pay_inputs ON pay_inputs (period, employee_id);
+CREATE INDEX IF NOT EXISTS ix_pay_inputs_code ON pay_inputs (code);
+CREATE INDEX IF NOT EXISTS ix_pay_inputs_emp ON pay_inputs (employee_id);
+CREATE TABLE IF NOT EXISTS pay_runs (
+    id            SERIAL PRIMARY KEY,
+    run_no        TEXT NOT NULL UNIQUE,
+    period        DATE NOT NULL,
+    status        TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'APPROVED', 'PAID', 'CANCELLED')),
+    employees     INTEGER NOT NULL DEFAULT 0,
+    gross         NUMERIC(16,2) NOT NULL DEFAULT 0,
+    net           NUMERIC(16,2) NOT NULL DEFAULT 0,
+    rates         JSONB,                                     -- the statutory rates used (as they were)
+    flags         JSONB,
+    posting_id    INTEGER,
+    paid_posting  INTEGER,
+    prepared_by   TEXT NOT NULL,
+    prepared_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    approved_by   TEXT,
+    approved_at   TIMESTAMPTZ,
+    released_at   TIMESTAMPTZ                                -- payslips to phones
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_pay_runs_period ON pay_runs (period) WHERE status IN ('DRAFT', 'APPROVED', 'PAID');
+CREATE TABLE IF NOT EXISTS pay_slips (
+    id            BIGSERIAL PRIMARY KEY,
+    run_id        INTEGER NOT NULL REFERENCES pay_runs (id),
+    employee_id   INTEGER NOT NULL REFERENCES hr_employees (id),
+    days          NUMERIC,                                   -- days paid of the month (pro-rata)
+    lines         JSONB NOT NULL,                            -- [{code, name, kind, amount}]
+    gross         NUMERIC(16,2) NOT NULL,
+    pensionable   NUMERIC(16,2) NOT NULL,
+    nssf          NUMERIC(16,2) NOT NULL,
+    nssf_er       NUMERIC(16,2) NOT NULL,
+    shif          NUMERIC(16,2) NOT NULL,
+    ahl           NUMERIC(16,2) NOT NULL,
+    ahl_er        NUMERIC(16,2) NOT NULL,
+    taxable       NUMERIC(16,2) NOT NULL,
+    tax           NUMERIC(16,2) NOT NULL,
+    relief        NUMERIC(16,2) NOT NULL,
+    paye          NUMERIC(16,2) NOT NULL,
+    other_deductions NUMERIC(16,2) NOT NULL,
+    net           NUMERIC(16,2) NOT NULL,
+    flags         JSONB NOT NULL DEFAULT '[]',
+    UNIQUE (run_id, employee_id)
+);
+CREATE INDEX IF NOT EXISTS ix_pay_slips_emp ON pay_slips (employee_id);
+CREATE TABLE IF NOT EXISTS pay_bc_results (                 -- the parallel run: Business Central's payroll, element by element
+    id            BIGSERIAL PRIMARY KEY,
+    period        DATE NOT NULL,
+    staff_no      TEXT NOT NULL,
+    code          TEXT NOT NULL,
+    amount        NUMERIC(16,2) NOT NULL,
+    batch         TEXT NOT NULL,
+    imported_by   TEXT NOT NULL,
+    imported_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (period, staff_no, code)
+);
+-- leave
+CREATE TABLE IF NOT EXISTS leave_types (
+    code          TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    days_per_year NUMERIC NOT NULL DEFAULT 0,
+    accrues       BOOLEAN NOT NULL DEFAULT FALSE,            -- earned month by month (annual leave)
+    calendar_days BOOLEAN NOT NULL DEFAULT FALSE,            -- counted in calendar days (maternity)
+    paid          BOOLEAN NOT NULL DEFAULT TRUE,
+    carry_cap     NUMERIC,                                   -- days carried into the next year at most
+    gender        TEXT,
+    needs_document BOOLEAN NOT NULL DEFAULT FALSE,
+    note          TEXT,
+    active        BOOLEAN NOT NULL DEFAULT TRUE
+);
+INSERT INTO leave_types (code, name, days_per_year, accrues, calendar_days, paid, carry_cap, gender, needs_document, note) VALUES
+    ('ANNUAL', 'Annual leave', 21, TRUE, FALSE, TRUE, 10, NULL, FALSE, 'Employment Act s.28: at least 21 working days a year, earned 1.75 a month'),
+    ('SICK', 'Sick leave', 30, FALSE, FALSE, TRUE, 0, NULL, TRUE, 'Employment Act s.30: 7 days full pay, 7 days half pay after 2 months; HR policy 30 days with a certificate'),
+    ('MATERNITY', 'Maternity leave', 90, FALSE, TRUE, TRUE, 0, 'F', TRUE, 'Employment Act s.29: three months with full pay'),
+    ('PATERNITY', 'Paternity leave', 14, FALSE, TRUE, TRUE, 0, 'M', FALSE, 'Employment Act s.29(8): two weeks with full pay'),
+    ('COMPASSIONATE', 'Compassionate leave', 5, FALSE, FALSE, TRUE, 0, NULL, FALSE, 'HR policy'),
+    ('STUDY', 'Study / exam leave', 10, FALSE, FALSE, TRUE, 0, NULL, TRUE, 'HR policy'),
+    ('UNPAID', 'Unpaid leave', 30, FALSE, FALSE, FALSE, 0, NULL, FALSE, 'deducted through payroll')
+ON CONFLICT (code) DO NOTHING;
+CREATE TABLE IF NOT EXISTS hr_holidays (                    -- gazetted holidays not on fixed dates (Idd ul-Fitr, special days)
+    day           DATE PRIMARY KEY,
+    name          TEXT NOT NULL,
+    created_by    TEXT
+);
+CREATE TABLE IF NOT EXISTS leave_requests (
+    id            SERIAL PRIMARY KEY,
+    no            TEXT NOT NULL UNIQUE,
+    employee_id   INTEGER NOT NULL REFERENCES hr_employees (id),
+    type          TEXT NOT NULL REFERENCES leave_types (code),
+    starts_on     DATE NOT NULL,
+    ends_on       DATE NOT NULL,
+    days          NUMERIC NOT NULL,
+    relief_id     INTEGER REFERENCES hr_employees (id),
+    reason        TEXT,
+    status        TEXT NOT NULL DEFAULT 'REQUESTED' CHECK (status IN ('REQUESTED', 'APPROVED', 'REJECTED', 'CANCELLED')),
+    requested_by  TEXT NOT NULL,
+    requested_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    decided_by    TEXT,
+    decided_at    TIMESTAMPTZ,
+    note          TEXT,
+    warning       TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_leave_requests_emp ON leave_requests (employee_id, starts_on);
+CREATE INDEX IF NOT EXISTS ix_leave_requests_relief ON leave_requests (relief_id);
+CREATE INDEX IF NOT EXISTS ix_leave_requests_type ON leave_requests (type);
+CREATE TABLE IF NOT EXISTS leave_ledger (                    -- every accrual, carry-forward, lapse, adjustment and leave taken
+    id            BIGSERIAL PRIMARY KEY,
+    employee_id   INTEGER NOT NULL REFERENCES hr_employees (id),
+    type          TEXT NOT NULL REFERENCES leave_types (code),
+    on_date       DATE NOT NULL,
+    days          NUMERIC(8,2) NOT NULL,                     -- + earned, - taken
+    kind          TEXT NOT NULL CHECK (kind IN ('ACCRUAL', 'TAKEN', 'CARRY', 'LAPSE', 'ADJUST', 'OPENING')),
+    ref           TEXT,
+    by_user       TEXT NOT NULL,
+    at            TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_leave_accrual ON leave_ledger (employee_id, type, on_date) WHERE kind = 'ACCRUAL';
+CREATE INDEX IF NOT EXISTS ix_leave_ledger_type ON leave_ledger (type);
+INSERT INTO gl_accounts (account_no, name, kind, class, class_set, sort, provisional, origin) VALUES
+    ('P-6110', 'Salaries and wages (provisional)', 'POSTING', 'EXPENSE', TRUE, 9060, TRUE, 'ERP'),
+    ('P-6120', 'Employer pension and NSSF (provisional)', 'POSTING', 'EXPENSE', TRUE, 9061, TRUE, 'ERP'),
+    ('P-6130', 'Employer housing levy and NITA (provisional)', 'POSTING', 'EXPENSE', TRUE, 9062, TRUE, 'ERP'),
+    ('P-2280', 'Third-party payroll deductions payable: SACCO, union, HELB (provisional)', 'POSTING', 'LIABILITY', TRUE, 9063, TRUE, 'ERP')
+ON CONFLICT (account_no) DO NOTHING;
+INSERT INTO dms_types (code, label, category, retention_years, retention_from, confidential, watermark, note, builtin, updated_by) VALUES
+ ('HR_FILE','Staff file: offer, contract, ID, certificates, appraisal','HR',7,'RECORD_CLOSED',TRUE,TRUE,NULL,TRUE,'v4.31'),
+ ('PAYSLIP','Payslip','HR',7,'FY_END',TRUE,TRUE,NULL,TRUE,'v4.31'),
+ ('PAYROLL','Payroll register, bank file and statutory files','HR',7,'FY_END',TRUE,FALSE,NULL,TRUE,'v4.31')
+ON CONFLICT (code) DO NOTHING;
+
+-- ============================================================================================ v4.31: operations (roadmap module 13)
+-- Production every morning, the sewer and treatment works, exhauster service like ordering a ride, every pipe, valve and pump with a history.
+CREATE SEQUENCE IF NOT EXISTS ops_seq;
+CREATE TABLE IF NOT EXISTS ops_settings (key TEXT PRIMARY KEY, value JSONB, updated_by TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS ops_works (
+    code          TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    kind          TEXT NOT NULL CHECK (kind IN ('TREATMENT', 'BOREHOLE', 'SPRING', 'BOOSTER', 'STP')),
+    scheme        TEXT,
+    zone          TEXT,                                      -- the zone (DMA) it feeds
+    latitude      NUMERIC,
+    longitude     NUMERIC,
+    design_m3_day NUMERIC,
+    target_m3_day NUMERIC,
+    operator      TEXT,                                      -- who logs it
+    active        BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE TABLE IF NOT EXISTS ops_daily_logs (
+    id            BIGSERIAL PRIMARY KEY,
+    works         TEXT NOT NULL REFERENCES ops_works (code),
+    log_date      DATE NOT NULL,
+    meter_start   NUMERIC,
+    meter_end     NUMERIC,
+    volume_m3     NUMERIC NOT NULL,                          -- produced (or received, at an STP)
+    pump_hours    NUMERIC,
+    pumps         JSONB,                                     -- [{asset, hours}]
+    kwh           NUMERIC,
+    supply_hours  NUMERIC,
+    chemicals     JSONB,                                     -- [{code, name, qty, unit, cost}]
+    chemical_cost NUMERIC(16,2),
+    note          TEXT,
+    source        TEXT NOT NULL DEFAULT 'MANUAL',            -- MANUAL, APP, SCADA
+    logged_by     TEXT NOT NULL,
+    logged_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (works, log_date)
+);
+CREATE TABLE IF NOT EXISTS ops_params (
+    code          TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,
+    unit          TEXT,
+    min_value     NUMERIC,
+    max_value     NUMERIC,
+    kind          TEXT NOT NULL CHECK (kind IN ('WATER', 'EFFLUENT')),
+    standard      TEXT,
+    critical      BOOLEAN NOT NULL DEFAULT FALSE             -- a failure opens an incident ticket
+);
+INSERT INTO ops_params (code, name, unit, min_value, max_value, kind, standard, critical) VALUES
+    ('RCL', 'Residual chlorine', 'mg/L', 0.2, 0.5, 'WATER', 'KS EAS 12 / WASREB', FALSE),
+    ('TURB', 'Turbidity', 'NTU', NULL, 5, 'WATER', 'KS EAS 12', FALSE),
+    ('PH', 'pH', NULL, 6.5, 8.5, 'WATER', 'KS EAS 12', FALSE),
+    ('ECOLI', 'E. coli', 'CFU/100 mL', NULL, 0, 'WATER', 'KS EAS 12', TRUE),
+    ('BOD', 'BOD5', 'mg/L', NULL, 30, 'EFFLUENT', 'EMCA (Water Quality) Regulations, 3rd Schedule', FALSE),
+    ('COD', 'COD', 'mg/L', NULL, 50, 'EFFLUENT', 'EMCA (Water Quality) Regulations, 3rd Schedule', FALSE),
+    ('TSS', 'Total suspended solids', 'mg/L', NULL, 30, 'EFFLUENT', 'EMCA (Water Quality) Regulations, 3rd Schedule', FALSE),
+    ('FCOLI', 'Faecal coliforms', 'CFU/100 mL', NULL, 1000, 'EFFLUENT', 'EMCA (Water Quality) Regulations, 3rd Schedule', FALSE),
+    ('EPH', 'pH (effluent)', NULL, 6.5, 8.5, 'EFFLUENT', 'EMCA (Water Quality) Regulations, 3rd Schedule', FALSE)
+ON CONFLICT (code) DO NOTHING;
+CREATE TABLE IF NOT EXISTS ops_tests (
+    id            BIGSERIAL PRIMARY KEY,
+    works         TEXT NOT NULL REFERENCES ops_works (code),
+    point         TEXT,                                      -- outlet, reservoir, a tap in the zone, final effluent
+    sampled_at    TIMESTAMPTZ NOT NULL,
+    param         TEXT NOT NULL REFERENCES ops_params (code),
+    value         NUMERIC NOT NULL,
+    passed        BOOLEAN NOT NULL,
+    ticket_ref    TEXT,
+    tested_by     TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_ops_tests_works ON ops_tests (works, sampled_at);
+CREATE INDEX IF NOT EXISTS ix_ops_tests_param ON ops_tests (param);
+CREATE TABLE IF NOT EXISTS ops_compliance (                -- a failed effluent (or water) test: visible until closed with the corrective action
+    id            SERIAL PRIMARY KEY,
+    test_id       BIGINT NOT NULL REFERENCES ops_tests (id),
+    works         TEXT NOT NULL,
+    param         TEXT NOT NULL,
+    value         NUMERIC NOT NULL,
+    limit_text    TEXT NOT NULL,
+    status        TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'CLOSED')),
+    action        TEXT,
+    closed_by     TEXT,
+    closed_at     TIMESTAMPTZ,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_ops_compliance_test ON ops_compliance (test_id);
+CREATE TABLE IF NOT EXISTS ops_dma_inputs (                  -- per zone and month: unbilled authorised use, and the zone's inflow if metered at the inlet
+    zone          TEXT NOT NULL,
+    month         DATE NOT NULL,
+    inflow_m3     NUMERIC,                                   -- empty: the works feeding the zone
+    unbilled_m3   NUMERIC NOT NULL DEFAULT 0,                -- flushing, fire fighting, own use, kiosks not billed
+    updated_by    TEXT,
+    PRIMARY KEY (zone, month)
+);
+CREATE TABLE IF NOT EXISTS ops_sludge (
+    id            SERIAL PRIMARY KEY,
+    works         TEXT NOT NULL REFERENCES ops_works (code),
+    on_date       DATE NOT NULL,
+    volume_m3     NUMERIC NOT NULL,
+    destination   TEXT NOT NULL,
+    ref           TEXT,
+    created_by    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_ops_sludge_works ON ops_sludge (works);
+-- the network: every pipe, valve, pump, hydrant, manhole … one record, one map object
+CREATE TABLE IF NOT EXISTS ops_assets (
+    id            SERIAL PRIMARY KEY,
+    code          TEXT NOT NULL UNIQUE,
+    kind          TEXT NOT NULL CHECK (kind IN ('PIPE', 'VALVE', 'PUMP', 'HYDRANT', 'RESERVOIR', 'BULK_METER', 'MANHOLE', 'SEWER_LINE', 'PUMP_STATION', 'POND', 'OTHER')),
+    name          TEXT NOT NULL,
+    works         TEXT,                                      -- the works it belongs to (pumps)
+    zone          TEXT,
+    scheme        TEXT,
+    material      TEXT,
+    size_mm       NUMERIC,
+    length_m      NUMERIC,
+    install_year  INTEGER,
+    criticality   INTEGER CHECK (criticality BETWEEN 1 AND 5),
+    condition     INTEGER CHECK (condition BETWEEN 1 AND 5),
+    replacement_cost NUMERIC(16,2),
+    latitude      NUMERIC,
+    longitude     NUMERIC,
+    geometry      JSONB,                                     -- a line: [[lat, lon], …]
+    gis_layer     TEXT,
+    gis_feature   TEXT,
+    asset_no      TEXT,                                      -- the fixed asset, where it is capitalised
+    run_hours     NUMERIC NOT NULL DEFAULT 0,
+    status        TEXT NOT NULL DEFAULT 'IN_SERVICE' CHECK (status IN ('IN_SERVICE', 'OUT_OF_SERVICE', 'ABANDONED')),
+    created_by    TEXT,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_ops_assets_kind ON ops_assets (kind, zone);
+CREATE TABLE IF NOT EXISTS ops_pm_plans (
+    id            SERIAL PRIMARY KEY,
+    asset_id      INTEGER NOT NULL REFERENCES ops_assets (id),
+    name          TEXT NOT NULL,
+    every_hours   NUMERIC,
+    every_days    INTEGER,
+    last_hours    NUMERIC NOT NULL DEFAULT 0,
+    last_date     DATE,
+    tasks         TEXT,
+    active        BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE INDEX IF NOT EXISTS ix_ops_pm_asset ON ops_pm_plans (asset_id);
+CREATE TABLE IF NOT EXISTS ops_work_orders (
+    id            SERIAL PRIMARY KEY,
+    no            TEXT NOT NULL UNIQUE,
+    asset_id      INTEGER REFERENCES ops_assets (id),
+    kind          TEXT NOT NULL CHECK (kind IN ('CORRECTIVE', 'PREVENTIVE', 'CAPITAL', 'BURST', 'BLOCKAGE', 'OVERFLOW')),
+    source        TEXT NOT NULL DEFAULT 'MANUAL' CHECK (source IN ('MANUAL', 'CRM', 'PM', 'SCADA', 'APP')),
+    ticket_ref    TEXT,
+    pm_plan_id    INTEGER REFERENCES ops_pm_plans (id),
+    title         TEXT NOT NULL,
+    description   TEXT,
+    priority      TEXT NOT NULL DEFAULT 'P3',
+    status        TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'ASSIGNED', 'IN_PROGRESS', 'DONE', 'CLOSED', 'CANCELLED')),
+    assigned_to   TEXT,
+    contractor    TEXT,
+    contractor_cost NUMERIC(16,2),
+    project       TEXT,                                      -- capital work: spares to the project's work in progress
+    latitude      NUMERIC,
+    longitude     NUMERIC,
+    failure       BOOLEAN NOT NULL DEFAULT FALSE,            -- counts in the mean time between failures
+    labour        JSONB NOT NULL DEFAULT '[]',               -- [{who, hours}]
+    issues        JSONB NOT NULL DEFAULT '[]',               -- stores issues to the job: [{doc_no, value, kind}]
+    cost          NUMERIC(16,2) NOT NULL DEFAULT 0,          -- spares + labour + contractor, when closed
+    photos        JSONB NOT NULL DEFAULT '[]',               -- [{stage BEFORE / AFTER, doc_no}]
+    findings      TEXT,
+    opened_by     TEXT NOT NULL,
+    opened_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    due_at        TIMESTAMPTZ,
+    started_at    TIMESTAMPTZ,
+    done_at       TIMESTAMPTZ,
+    closed_by     TEXT,
+    closed_at     TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS ix_ops_wo_asset ON ops_work_orders (asset_id);
+CREATE INDEX IF NOT EXISTS ix_ops_wo_status ON ops_work_orders (status);
+CREATE INDEX IF NOT EXISTS ix_ops_wo_plan ON ops_work_orders (pm_plan_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_ops_wo_ticket ON ops_work_orders (ticket_ref) WHERE ticket_ref IS NOT NULL;
+-- onsite sanitation: septic tanks and pits, exhauster requests and trips
+CREATE TABLE IF NOT EXISTS ops_septic (
+    id            SERIAL PRIMARY KEY,
+    kind          TEXT NOT NULL DEFAULT 'SEPTIC' CHECK (kind IN ('SEPTIC', 'PIT', 'HOLDING')),
+    owner         TEXT NOT NULL,
+    phone         TEXT,
+    acc_no        TEXT,
+    latitude      NUMERIC,
+    longitude     NUMERIC,
+    landmark      TEXT,
+    volume_m3     NUMERIC,
+    informal      BOOLEAN NOT NULL DEFAULT FALSE,            -- informal settlement: the lower gazetted charge
+    last_emptied  DATE,
+    reminded_at   DATE,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS ops_exhauster_jobs (
+    id            SERIAL PRIMARY KEY,
+    no            TEXT NOT NULL UNIQUE,
+    channel       TEXT NOT NULL DEFAULT 'OFFICE' CHECK (channel IN ('OFFICE', 'WEB', 'USSD', 'WHATSAPP', 'APP')),
+    septic_id     INTEGER REFERENCES ops_septic (id),
+    name          TEXT NOT NULL,
+    phone         TEXT NOT NULL,
+    acc_no        TEXT,
+    latitude      NUMERIC,
+    longitude     NUMERIC,
+    landmark      TEXT,
+    access_notes  TEXT,
+    tank_m3       NUMERIC NOT NULL,
+    distance_km   NUMERIC,
+    trips         INTEGER NOT NULL,
+    quote         NUMERIC(16,2) NOT NULL,
+    quote_basis   TEXT NOT NULL,
+    status        TEXT NOT NULL DEFAULT 'QUOTED' CHECK (status IN ('QUOTED', 'PAID', 'SCHEDULED', 'ON_SITE', 'DISCHARGED', 'CLOSED', 'CANCELLED')),
+    payment_ref   TEXT,
+    invoice_no    TEXT,
+    vehicle_id    INTEGER,
+    driver        TEXT,
+    scheduled_at  TIMESTAMPTZ,
+    pickup_at     TIMESTAMPTZ,
+    pickup_lat    NUMERIC, pickup_lon NUMERIC,
+    pickup_photo  TEXT,
+    discharge_at  TIMESTAMPTZ,
+    discharge_works TEXT,
+    discharge_m3  NUMERIC,
+    discharge_photo TEXT,
+    discharge_lat NUMERIC, discharge_lon NUMERIC,
+    rating        INTEGER,
+    comment       TEXT,
+    created_by    TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    closed_at     TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS ix_ops_exh_status ON ops_exhauster_jobs (status, scheduled_at);
+CREATE INDEX IF NOT EXISTS ix_ops_exh_septic ON ops_exhauster_jobs (septic_id);
+INSERT INTO dms_types (code, label, category, retention_years, retention_from, confidential, watermark, note, builtin, updated_by) VALUES
+ ('OPS_PHOTO','Field photo: job card before / after, exhauster pickup and discharge','TECHNICAL',3,'CREATED',FALSE,FALSE,NULL,TRUE,'v4.31'),
+ ('OPS_LAB','Laboratory result sheet (water / effluent)','TECHNICAL',7,'FY_END',FALSE,FALSE,NULL,TRUE,'v4.31')
+ON CONFLICT (code) DO NOTHING;

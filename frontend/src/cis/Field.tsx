@@ -8,6 +8,10 @@ import { SurveyForm } from "./Connections";
 import { Approvals, Cases, deviceId, Me, RouteBookCard, Tasks } from "./FieldMore";
 import FieldAssets from "./FieldAssets";
 import { FieldMaterials, FieldStores } from "./FieldStores";
+import FieldTrips from "./FieldTrips";
+import FieldPeople from "./FieldPeople";
+import FieldPlant from "./FieldPlant";
+import FieldWork from "./FieldWork";
 
 /* Phone app for field staff. What each person sees follows their profile: meter readers get routes and readings,
    technicians their installation jobs, disconnection officers their orders, credit staff the payment prompt and
@@ -34,6 +38,10 @@ const CAPTIONS: Record<string, [string, string]> = {
   look: ["Account lookup", "Balance, bill, statement and directions for any account."],
   map: ["Map", "Meters near you; tap one for directions inside the app."],
   materials: ["Materials", "Ask the store for fittings for a job; the job's cost shows as soon as they are issued."],
+  myhr: ["My HR", "Payslips and P9, leave with a relief officer, changes to my details (HR approves)."],
+  plant: ["Plant log", "The works' daily log by 10:00 (kept on the phone when offline) and water-quality tests."],
+  work: ["Work", "My work orders and exhauster trips: photos, GPS, hours and findings."],
+  trips: ["Trips", "Ask for a vehicle; drivers record the odometer when leaving and when back."],
   stores: ["Stores", "Issue requests by scanning bin labels and meter serials (KES at cost)."],
   assets: ["Assets", "Scan an asset's QR label: cost, age, book value; verify it in a count with GPS and a photo."],
   me: ["Me", "Your profile, this phone and items waiting to be sent."],
@@ -85,7 +93,7 @@ export default function Field() {
   const f = mobile?.features ?? {};
   const tabs: [string, string, boolean][] = [["home", "Home", true], ["read", "Read", !!can.read], ["reread", "Re-reads", !!can.read], ["cases", "Cases", !!f.cases],
     ["cut", "Orders", !!can.disconnect], ["tasks", "Tasks", !!f.tasks], ["approve", "Approve", !!f.approvals], ["survey", "Survey", !!can.survey], ["fix", "Repairs", !!can.repair],
-    ["jobs", "Jobs", !!can.install], ["look", "Look up", !!can.accounts], ["map", "Map", !!can.map], ["materials", "Materials", !!f.materials], ["stores", "Stores", !!f.stores], ["assets", "Assets", !!f.assets], ["me", "Me", true]];
+    ["jobs", "Jobs", !!can.install], ["look", "Look up", !!can.accounts], ["map", "Map", !!can.map], ["materials", "Materials", !!f.materials], ["stores", "Stores", !!f.stores], ["trips", "Trips", !!f.trips], ["plant", "Plant", !!f.plant], ["work", "Work", !!f.work], ["myhr", "HR", !!f.myhr], ["assets", "Assets", !!f.assets], ["me", "Me", true]];
   if (blocked) return <div className="field"><div className="field-body"><div className="callout warn" style={{ marginTop: 40 }}><b>{blocked}</b></div>
     <button className="secondary" style={{ width: "100%" }} onClick={signOut}>Sign out</button></div></div>;
   return (
@@ -115,6 +123,10 @@ export default function Field() {
         {tab === "assets" && <FieldAssets send={send} initial={assetTag} />}
         {tab === "materials" && <FieldMaterials />}
         {tab === "stores" && <FieldStores />}
+        {tab === "trips" && <FieldTrips />}
+        {tab === "myhr" && <FieldPeople />}
+        {tab === "plant" && <FieldPlant send={send} />}
+        {tab === "work" && <FieldWork />}
       </div>
       <nav className="field-nav">{tabs.filter((t) => t[2]).map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</nav>
     </div>

@@ -129,10 +129,16 @@ def prepare(rid, body: dict, by) -> dict:
                                                                                           "taxable": x["taxable"], "amount": x["amount"]} for x in w["rows"]]}
         amount = w["total"]
     else:
-        if body.get("amount") in (None, ""):
-            raise HTTPException(400, f"Enter the {r['name']} for {C.label(r['period'])} (from the payroll)")
-        amount = C.d(body["amount"])
-        figures = {"entered": amount, "source": body.get("source") or "entered"}
+        from ..people import payroll as PAY                                 # v4.31: the approved payroll gives the figure
+        pt = PAY.statutory_totals(r["period"]) if body.get("amount") in (None, "") else None
+        if pt and r["obligation"] in pt:
+            amount = C.d(pt[r["obligation"]])
+            figures = {"payroll": pt["run_no"], "amount": amount, "source": "payroll"}
+        elif body.get("amount") in (None, ""):
+            raise HTTPException(400, f"Enter the {r['name']} for {C.label(r['period'])}, or approve the payroll for the month first")
+        else:
+            amount = C.d(body["amount"])
+            figures = {"entered": amount, "source": body.get("source") or "entered"}
     db.execute("""UPDATE tax_returns SET status='PREPARED', amount=%s, figures=%s, prepared_by=%s, prepared_at=now(), approved_by=NULL, approved_at=NULL
                   WHERE id=%s""", (C.d(amount), _json(figures), by, r["id"]))
     S.reset("tax_return", r["ref"], by, "prepared again")

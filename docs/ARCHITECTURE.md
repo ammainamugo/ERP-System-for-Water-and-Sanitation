@@ -1431,3 +1431,139 @@ the storekeeper issues by scanning, the job cost updates instantly".
   latter in a year changed to the average by approval with its journal), the mid-year switch blocked three ways, the GL tie-out
   after every one of: inspection with a partial acceptance, issue by serial, a refused GRN reversal, return, transfer, blind
   count with approval; a GRN reversal taking stock out, a rejected delivery, the phone request with the job cost, legacy take-on.
+
+# v4.30 — Fleet (roadmap module 11, part 3)
+
+## The question
+
+Vehicles were in the fixed asset register (v4.26) and fuel was paid through payables, but nobody could say what a kilometre costs,
+whether the litres bought match the kilometres driven, or which job a trip was for. The roadmap: "every vehicle's cost per kilometre,
+and every litre of fuel accounted for", with tests "a fuel purchase with no trip within 24 hours is flagged; service is due at the
+right odometer; costs posted to GL by vehicle and dimension" and the demo "the transport officer sees the five worst fuel-efficiency
+vehicles this month, with trips on a map".
+
+## The decision
+
+* **A package `app/fleet`** (tables `fleet_settings`, `fleet_vehicles`, `fleet_drivers`, `fleet_documents`, `fleet_schedules`,
+  `fleet_services`, `fleet_incidents`, `fleet_tickets`, `fleet_trips`, `fleet_fuel`, `fleet_tank`, `fleet_alloc_runs`).
+* **The vehicle on the ledger**: dimension 6 is renamed *Vehicle* and switched on once (only if finance had not used it); the
+  dimension a vehicle goes on is a setting. Registering a vehicle adds its registration to the dimension's values. Payables order and
+  invoice lines now carry `dim6`, so a garage invoice posts to repairs under the vehicle.
+* **Odometer** (`register.odometers`): the last reading a person took (ticket out / in, service, the vehicle card) plus the GPS
+  kilometres of trips started after it — so trackers and readings never double count. A reading lower than what the vehicle shows is
+  refused.
+* **Services** by km and / or days: due when the odometer reaches last + interval, "soon" within `service_warning_km` (500); a
+  service recorded against its schedule resets it. **Documents** and **licences** expiring within `expiry_warning_days` (30), and
+  services due, raise hub alerts (job `fleet_alerts`).
+* **Work tickets** (`tickets.py`, approval `fleet_ticket`): requested by anyone with what the trip is for (the inventory's target
+  check: meter job, work order, project, department; plus EXHAUSTER with the customer account), approved by someone else with a
+  vehicle that is ACTIVE and not out and a driver whose licence is valid on the day; started and finished by the driver with the
+  odometer; finishing matches the vehicle's GPS trips between leaving and returning (`gps_km`). Trips imported later are matched to
+  the ticket that was out at the time.
+* **Telemetry** (`telemetry.py`): trips from the hub job `fleet_gps` (connectors `wialon` — Remote API with a token — and `gps_sim`),
+  or a CSV / Excel export; fuel from card statements, Pesapal Drive exports or typed; tank-sensor levels. Every row keeps its
+  provider's id (`UNIQUE (source, ext_id)`): nothing is doubled. Each purchase is flagged NO_TRIP (no GPS trip or ticket of the vehicle
+  within `no_trip_hours`, 24, either side), OVER_TANK (above the tank + 5 %) or SENSOR_SHORT (above the sensor's rise around it by more
+  than `tank_tolerance_pct`); trips arriving later re-check NO_TRIP. A flag is explained by someone other than the driver. Fuel posts
+  per batch and month: Dr fuel and oil (vehicle, department), Cr fuel cards payable / Pesapal wallet / manual.
+* **Costs** (`costs.py`): efficiency = litres bought ÷ km driven against `expected_l100`; over `over_consumption_pct` (10 %) raises
+  an alert (job `fleet_consumption`); the five worst with their trips feed the overview map. Cost per km = ledger movement on the
+  fuel, repairs and insurance accounts under the vehicle (`gl.posting.movements`, new, splits by dim6 / dim7) plus the linked asset's
+  depreciation (`fixedassets.register.depreciation_between`, new) ÷ km (GPS, else tickets). The monthly allocation (approval
+  `fleet_allocation`, one per month) charges each closed ticket's km × rate: Dr jobs and repairs `P-6750`, departments `P-6760`,
+  exhauster trips `P-6770` or the project's work in progress `P-1590`, Cr fleet costs recovered `P-6790`, all by vehicle; reversed by
+  someone other than the approver.
+* **Access**: right `fleet`; `/api/fleet/my/` under the requisitions right (asking for a trip; the driver's own start and finish,
+  driver checked in code). Built-in profiles "Transport officer" and "Driver"; Finance manager views and approves. Staff app feature
+  "Trips".
+* **Tests**: `tests/test_v430.py` (5 tests) — the three acceptance tests, the five worst with their trips and the consumption alert,
+  documents, incidents, tickets on the phone and access. `test_v423`'s free-year search now walks 2400–3999 (the shared test
+  database had filled 2400–2899).
+
+# v4.31 — People and operations (roadmap modules 12 and 13)
+
+## The question
+
+HR, payroll and leave were in Business Central and on paper; production, quality, sewer jobs, exhausters and maintenance were in
+spreadsheets and WhatsApp groups. Module 12 asks for "one true staff record from offer letter to exit; payroll that matches BC to the
+shilling; leave everyone trusts", module 13 for "production every morning; the sewer and the ponds; exhauster service like ordering a
+ride; every pipe, valve and pump with a history". Both were built together because they share people (operators, technicians,
+drivers) and the staff app.
+
+## The decision — people (`app/people`)
+
+* **Tables**: `hr_settings`, `stat_rates`, `hr_positions`, `hr_employees`, `hr_changes`, `hr_vacancies`, `hr_candidates`,
+  `hr_exits`, `hr_records`, `pay_elements`, `pay_recurring`, `pay_inputs`, `pay_runs`, `pay_slips`, `pay_bc_results`, `leave_types`,
+  `hr_holidays`, `leave_requests`, `leave_ledger`. GL accounts `P-6110` salaries, `P-6120` employer NSSF, `P-6130` employer levy and
+  NITA, `P-2280` third-party deductions (with the existing `P-2240` net pay, `P-2260` PAYE, `P-2270` statutory).
+* **The establishment** (`hr.py`): a hire, a change of position or a vacancy needs a free place among the position's approved posts
+  (row-locked), so a position is never filled twice. Hiring runs the IPRS check through the hub (job `iprs`; connector `iprs_sim`;
+  `iprs_required` refuses to hire unchecked), creates the login with the position's profile (`must_change`; the temporary password by
+  SMS) and opens the leave ledger. Bank details are never edited directly: a change request (`hr_changes`, approval `hr_change`)
+  is approved by another person with HR edit rights; the SMS goes to the phone on record before the change. **Exit**: the exit date
+  sets `sys_users.expires_at` to midnight (Nairobi) after it and shortens open sessions; clearance by stores, ICT, finance and HR (never
+  by the leaver); completing it puts leave not taken (basic ÷ working days a month × days) into the exit month's payroll as TERMINAL;
+  the daily job `people_daily` marks leavers and switches the login off, warns of contracts ending, and accrues last month's leave.
+* **Statutory rates** (`rates.py`): `stat_rates` rows (code, effective_from, value JSON, source, reference, proposer, approver;
+  approval `stat_rate`). Seeded with the law as enacted (PAYE bands from July 2023; SHIF and the levy deductible from December 2024;
+  NSSF years 2–4; SHIF 2.75 % minimum 300; levy 1.5 % + 1.5 %; NITA 50; relief 2,400). `segments(month)` splits a month wherever an
+  approved rate starts inside it; payroll computes each part with its own rates and weights it by days — so a mid-month change applies
+  from its day and a month always uses its own rates whenever it is run. A new rate that would change a month already approved is refused
+  (compared with the rates the run recorded).
+* **Payroll** (`payroll.py`): per slip, earnings (basic and standing items pro-rata to days employed; one-month inputs; unpaid leave
+  as a negative earning) = gross; benefits add to taxable pay; NSSF tiers, SHIF, levy; taxable = gross + benefits − the rate's
+  deductibles; PAYE bands − relief. Then staff loans (`receivables.advances.deductions`, all or nothing), then third parties in element
+  order, each only as far as net stays ≥ `net_floor_fraction` × gross (Employment Act s.19(3)); a slip whose statutory deductions alone
+  break the floor blocks approval. Approval (`payroll`, two-person) posts one journal (Dr salaries / employer NSSF / employer levies by
+  department; Cr PAYE, statutory, third parties, net pay + loans), recovers the loans in receivables, locks the month. Files: bank, P10,
+  SHA (refused with the names of staff without an SHA number), NSSF SF24 (tier I kept on the slip), P9; payslip PDFs to the document
+  library (PAYSLIP), the staff app and email. `statutory_totals` feeds `tax.returns.prepare` for PAYE, SHIF, AHL, NSSF and NITA.
+  Parallel run: BC's results (long or wide CSV) into `pay_bc_results`; `compare` lists every employee × element that differs.
+* **Leave** (`leave.py`): a ledger of ACCRUAL (days a year ÷ 12 × days employed ÷ days in month, to 0.01, once per person and month),
+  OPENING, ADJUST, TAKEN, LAPSE (above `carry_cap` on 31 December). Working days skip weekends and holidays (`common.holidays`: the
+  tax calendar's fixed and Easter holidays, Sunday holidays observed on Monday, plus `hr_holidays` for Idd ul-Fitr and special days);
+  maternity and paternity count calendar days. A request is refused when the person or the relief officer is away (asked or approved)
+  on any of the days, or the requester is relieving someone then; a department below `min_staffing_pct` is warned. Approval `leave`
+  (heads of department get `hr` approve); unpaid leave writes pay inputs per month.
+
+## The decision — operations (`app/operations`)
+
+* **Tables**: `ops_settings`, `ops_works`, `ops_daily_logs`, `ops_params`, `ops_tests`, `ops_compliance`, `ops_dma_inputs`,
+  `ops_sludge`, `ops_assets`, `ops_pm_plans`, `ops_work_orders`, `ops_septic`, `ops_exhauster_jobs`; document types OPS_PHOTO, OPS_LAB.
+* **Production** (`production.py`): one log per works and day (corrections replace it; pump-hour deltas update the pumps' run hours and
+  check their PM plans). `check_logs` (hub job `ops_logs`, every 15 minutes) raises OPS_LOG_MISSING from `log_deadline_hour` (10:00
+  Nairobi) and resolves it when every active works has logged. A test outside its parameter's limits creates an `ops_compliance` row and
+  the hub alert `OPS_QUALITY_<id>` (CRITICAL for effluent and critical parameters) that only `close_compliance` with a written action
+  resolves; a critical parameter (E. coli) opens a CRM ticket TEC-QUALITY (P1, internal). Water balance per zone and month: system
+  input = the zone's inlet meter if entered, else its works' logs; billed metered / unmetered = the month's readings
+  (OK/ACCEPTED/CORRECTED vs ESTIMATE) for accounts in the zone; unbilled authorised = entered; apparent losses = `unauthorised_pct` of
+  input + `meter_error_pct` of billed metered, capped at the losses; real losses = the rest. The shares are rounded and the last one is
+  100 − the others, so they always add to 100.
+* **Assets and maintenance** (`network.py`): `ops_assets` points and lines (geometry as [lat, lon] lists; length from the line);
+  `nearest()` measures to points and to line segments. PM plans by run hours and / or days; `check_pm` opens one PREVENTIVE job per due
+  plan. Work orders: from CRM (`sync_tickets`, in the `ops_logs` job: bursts, leaks, blockages, overflows, manholes; the nearest asset
+  within `link_radius_m`; assigned to the ticket's officer; one per ticket by a unique index), SCADA (one open job per asset), PM or by
+  hand. Spares are issued by the storekeeper through `inventory.issues.issue_now` to WORK = the job (or PROJECT = its project for
+  capital work) and the issue documents are kept on the job; cost = issues − returns + labour hours × `labour_rate` + contractor.
+  Sewer jobs need BEFORE and AFTER photos to complete. Closing (not by the technician; approval-registry `wo_close`) stores the cost,
+  restarts the PM plan from the asset's run hours, writes the fixed asset's maintenance history and an internal note on the CRM ticket.
+  Analytics: bursts per 100 km by zone, backlog by age, MTBF, the most costly assets, preventive share.
+* **On-site sanitation** (`onsite.py`): quote = ceil(tank ÷ `truck_m3`) loads × (the tariff charge EXH_COMPANY or EXH_COMPANY_INF
+  from `cis.charges` + the distance band's addition). Payment: STK (when M-Pesa is set up) or a receipt; the receipt raises a manual
+  invoice with the tariff charge (eTIMS-signed like every invoice). Scheduling checks the truck (fleet, EXHAUSTER, active), the driver's
+  licence (`fleet.register.can_drive`) and clashes within `slot_hours`. Pickup and discharge need GPS and a photo; discharge only at an
+  STP works and within 500 m of it. `close` is refused without a discharge record; it sets the tank's `last_emptied`. `reminders`
+  (in the `ops_logs` job) texts owners `reminder_months` (11) after emptying, once per emptying. Public booking:
+  `/api/public/ops/exhauster` (web, USSD and WhatsApp gateways), rate-limited by phone; an account number from the web is not trusted.
+
+## Wiring
+
+* **Access**: rights `hr`, `payroll`, `operations`; `/api/people/my/` and `/api/ops/my/` under the requisitions right (my payslips,
+  P9, leave, changes; a driver's or technician's own jobs, checked in code). Profiles "HR officer", "HR manager", "Payroll officer",
+  "Plant operator", "Operations engineer", "Maintenance technician", "Sanitation officer"; heads of department approve leave; the
+  finance manager approves payroll. Staff app features "My HR", "Plant log", "Work".
+* **Approvals register**: `stat_rate`, `hr_change`, `leave`, `payroll`, `wo_close` with the two-person rule; one-step `leave_cancel`,
+  `payroll_cancel`, `payslip_release`, `wo_cancel`, `ops_compliance_close`, `exh_close`, `exh_cancel` with their reasons.
+* **Tests**: `tests/test_v431.py` (20 tests) — every acceptance test of both modules, plus the payroll order, floor, pro-rata, journal
+  and loans, the statutory files, unpaid leave to payroll, effluent and sludge, the jetting card, SCADA, access, the phone and the tax
+  returns. Payroll tests use months of their own; rate-change tests years 9000–9999, restoring the rate a month later.

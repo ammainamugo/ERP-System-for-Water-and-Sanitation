@@ -32,8 +32,11 @@ def reset_settings():
 
 
 def _fy() -> int:
-    for _ in range(300):
-        fy = 2400 + secrets.randbelow(500)
+    """A far-future financial year with no budget and no postings. The shared test database keeps every earlier run, so the search
+    covers 2400–3999 in a random order rather than a few random tries (v4.30: 2400–2899 had filled up)."""
+    years = list(range(2400, 4000))
+    secrets.SystemRandom().shuffle(years)
+    for fy in years:
         if not db.fetch_one("SELECT 1 FROM budget_versions WHERE fy=%s", (fy,)) and not db.fetch_one(
                 "SELECT 1 FROM gl_postings WHERE period BETWEEN %s AND %s LIMIT 1", (date(fy, 7, 1), date(fy + 1, 6, 1))):
             return fy

@@ -58,7 +58,7 @@ def _lines(raw: list[dict], fy: int) -> list[dict]:
         vat = float(C.setting("vat_rate") if vat in (None, "") else vat)
         out.append({"n": len(out) + 1, "description": desc[:200], "qty": float(qty), "unit": (l.get("unit") or "").strip()[:20] or None,
                     "unit_price": float(price), "vat_rate": vat, "code": code, "account_no": acc, "received": 0.0, "invoiced": 0.0,
-                    "department": l.get("department") or None, "project": l.get("project") or None,
+                    "department": l.get("department") or None, "project": l.get("project") or None, "dim6": l.get("dim6") or None,
                     "item": (l.get("item") or "").strip().upper() or None})          # v4.29: the stores item, for lines bought into stock
     if not out:
         raise HTTPException(400, "Add at least one line")
@@ -251,7 +251,7 @@ def receive(oid: int, body: dict, by) -> dict:
         v = C.d(qty * _cost(l, rec))
         got.append({"n": n, "qty": float(qty), "value": float(v), "note": (x.get("note") or "").strip() or None})
         post_lines.append({"account_no": l["account_no"], "debit": v, "credit": 0, "memo": f"{o['po_no']} {l['description']}"[:200],
-                           "department": l.get("department"), "project": l.get("project")})
+                           "department": l.get("department"), "project": l.get("project"), "dim6": l.get("dim6")})
         if rec and l["vat_rate"]:
             iv = C.vat_of(C.d(qty * C.d(l["unit_price"])), l["vat_rate"])
             post_lines.append({"account_no": C.setting("input_vat_account"), "debit": iv, "credit": 0, "memo": f"{o['po_no']} input VAT"})

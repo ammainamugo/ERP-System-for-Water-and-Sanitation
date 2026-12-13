@@ -82,6 +82,11 @@ services:
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-200}
       DB_POOL_MAX: ${DB_POOL_MAX:-30}
       PORTAL_SECRET: ${PORTAL_SECRET:-}
+      # v4.21+: the integration hub's vault key (32 bytes, base64; Admin -> Integrations -> Vault makes one). Without it the
+      # connector secrets (KRA, banks, M-Pesa payouts, SMS) cannot be kept encrypted in the database.
+      HUB_MASTER_KEY: ${HUB_MASTER_KEY:-}
+      # v4.20: optional virus scan of every stored document (ClamAV daemon: host:port or socket path)
+      DMS_CLAMD: ${DMS_CLAMD:-}
       # v4.10.1 maps: our own routing servers (see routing/README.md; empty = not set up, the public servers answer)
       OSRM_CAR_URL: ${OSRM_CAR_URL:-}
       OSRM_FOOT_URL: ${OSRM_FOOT_URL:-}

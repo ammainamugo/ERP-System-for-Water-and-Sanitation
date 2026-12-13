@@ -28,6 +28,7 @@ AREAS = {
     "records": "Records & documents",
     "treasury": "Cash, bank & treasury",
     "procurement": "Procurement & contracts",
+    "people": "People: HR, payroll & leave",
 }
 
 # number of different people who approve, per kind: (label, default)
@@ -77,6 +78,12 @@ LEVELS: dict[str, tuple[str, int]] = {
     "proc_variation": ("Contract variation (value or time)", 1),
     "inv_count": ("Stock take variance (stores)", 1),
     "inv_method": ("Change of the inventory valuation method", 1),
+    "fleet_ticket": ("Work ticket: a trip with a vehicle and a driver", 1),
+    "fleet_allocation": ("Monthly allocation of vehicle costs per km", 1),
+    "stat_rate": ("Statutory payroll rate (PAYE bands, relief, NSSF, SHIF, housing levy, NITA)", 1),
+    "hr_change": ("Change of a member of staff's bank or personal details", 1),
+    "leave": ("Leave", 1),
+    "payroll": ("Monthly payroll", 1),
 }
 
 # levels kept in settings before v4.17 that no approval reads any more (receipt transfers / reversals became integrity
@@ -278,9 +285,47 @@ APPROVALS: tuple[Approval, ...] = (
     A("inv_method", "finance", "Changing the inventory valuation method (FIFO / weighted average)",
       ("POST /api/inventory/policy/{fy}/approve", "POST /api/inventory/policy/{fy}/reject"), ("inventory", "approve"), maker="proposed the change",
       levels="inv_method", extra="only from the first day of a financial year with no movements yet; revaluation journal and policy note"),
+    # ------------------------------------------------------------------ fleet (v4.30)
+    A("fleet_ticket", "field", "Work tickets (trips)", ("POST /api/fleet/tickets/{tid}/approve", "POST /api/fleet/tickets/{tid}/reject"),
+      ("fleet", "approve"), maker="asked for the trip", levels="fleet_ticket",
+      extra="the vehicle must be active and not out; the driver's licence valid on the day"),
+    A("fleet_allocation", "finance", "Vehicle costs charged per km (monthly)", ("POST /api/fleet/allocations/{rid}/approve",), ("fleet", "approve"),
+      maker="prepared the allocation", levels="fleet_allocation", extra="reversed by someone other than the approver"),
+    A("fleet_alloc_reverse", "finance", "Reversing a month's vehicle cost allocation", ("POST /api/fleet/allocations/{rid}/reverse",), ("fleet", "add"),
+      why="undoes a posted allocation with a reason; never by the person who approved it; the ledger keeps both postings"),
+    A("fleet_incident_close", "field", "Closing an accident or repair", ("POST /api/fleet/incidents/{iid}/close",), ("fleet", "add"),
+      why="records the final cost, insurance recovery and days off the road; the vehicle goes back into service"),
     A("cash_entry_reverse", "treasury", "Reversing a cash book entry explained from the statement", ("POST /api/cash/entries/{eid}/reverse",),
       ("cash", "add"), extra="the flow also needs cash approve rights",
       why="undoes only an unmatched entry made here (charges, interest, suspense, other); the ledger keeps both postings"),
+    # ------------------------------------------------------------------ people (v4.31)
+    A("stat_rate", "people", "Statutory payroll rates (PAYE bands, relief, NSSF, SHIF, housing levy, NITA)",
+      ("POST /api/people/payroll/rates/{rid}/approve", "POST /api/people/payroll/rates/{rid}/reject"), ("payroll", "approve"), maker="proposed the rate",
+      levels="stat_rate", extra="dated: payroll uses the rate in force on each day of the month; never back-dated into an approved month"),
+    A("hr_change", "people", "Changes of a member of staff's bank or personal details",
+      ("POST /api/people/changes/{ref}/approve", "POST /api/people/changes/{ref}/reject"), ("hr", "approve"), maker="asked for the change",
+      levels="hr_change", extra="the approver also needs HR edit rights and is never the staff member; an SMS goes to the phone on record"),
+    A("leave", "people", "Leave", ("POST /api/people/leave/{rid}/approve", "POST /api/people/leave/{rid}/reject"), ("hr", "approve"),
+      maker="asked for the leave", levels="leave", extra="the relief officer is not away the same days; a department below its minimum staffing is warned"),
+    A("leave_cancel", "people", "Cancelling leave (HR)", ("POST /api/people/leave/{rid}/cancel",), ("hr", "add"),
+      why="the days go back to the balance; unpaid days come out of an open payroll only (an approved month is refunded as arrears)"),
+    A("payroll", "people", "Monthly payroll", ("POST /api/people/payroll/runs/{rid}/approve",), ("payroll", "approve"), maker="prepared the payroll",
+      levels="payroll", extra="refused while a slip is below the net-pay floor; posts the journal by department and recovers staff loans; locks the month"),
+    A("payroll_cancel", "people", "Cancelling a draft payroll", ("POST /api/people/payroll/runs/{rid}/cancel",), ("payroll", "add"),
+      why="only a draft, which nothing has used; an approved payroll is corrected in the next month"),
+    A("payslip_release", "people", "Sending the payslips", ("POST /api/people/payroll/runs/{rid}/release",), ("payroll", "add"),
+      why="only after the payroll is approved, once; the payslips go to the staff app and by email"),
+    # ------------------------------------------------------------------ operations (v4.31)
+    A("wo_close", "field", "Closing a work order (job card)", ("POST /api/ops/jobs/{ref}/close",), ("operations", "add"), maker="did the work",
+      extra="the cost stays on the asset and its fixed-asset maintenance history; a PM plan restarts from the asset's run hours"),
+    A("wo_cancel", "field", "Cancelling a work order", ("POST /api/ops/jobs/{ref}/cancel",), ("operations", "add"),
+      why="with a reason, and only while no spares were issued to it"),
+    A("ops_compliance_close", "field", "Closing a water-quality or effluent exceedance", ("POST /api/ops/compliance/{cid}/close",), ("operations", "add"),
+      why="needs the corrective action written down (what was done and the re-sample); the alert stays open until then"),
+    A("exh_close", "field", "Closing an exhauster trip", ("POST /api/ops/exhauster/{ref}/close",), ("operations", "add"),
+      why="only with a discharge record at a treatment works (GPS and photo); restarts the tank's reminder clock"),
+    A("exh_cancel", "field", "Cancelling an exhauster booking", ("POST /api/ops/exhauster/{ref}/cancel",), ("operations", "add"),
+      why="only before payment; a paid job goes through the invoice cancellation and a refund"),
 )
 
 BY_KEY = {a.key: a for a in APPROVALS}

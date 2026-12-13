@@ -10,7 +10,7 @@ import { Icon } from "../icons";
 import { useNotify } from "../notify";
 
 const MODE_TONE: Record<string, string> = { LIVE: "ok", SANDBOX: "note", SIMULATOR: "warn", OFF: "" };
-const GROUPS: [string, string][] = [["PAYMENTS", "Payments"], ["MESSAGING", "Messaging"], ["TAX", "KRA"], ["BANKS", "Banks"], ["METERS", "Meters"]];
+const GROUPS: [string, string][] = [["PAYMENTS", "Payments"], ["MESSAGING", "Messaging"], ["TAX", "KRA"], ["BANKS", "Banks"], ["METERS", "Meters"], ["FLEET", "Fleet"]];
 const pct = (a: number, b: number) => (b ? `${Math.round((a * 100) / b)}%` : "—");
 const J = ({ v }: { v: any }) => <pre className="json">{JSON.stringify(v, null, 2)}</pre>;
 
