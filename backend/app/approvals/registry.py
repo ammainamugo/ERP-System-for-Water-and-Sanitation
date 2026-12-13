@@ -29,6 +29,7 @@ AREAS = {
     "treasury": "Cash, bank & treasury",
     "procurement": "Procurement & contracts",
     "people": "People: HR, payroll & leave",
+    "governance": "Governance: go-live gates",
 }
 
 # number of different people who approve, per kind: (label, default)
@@ -324,6 +325,8 @@ APPROVALS: tuple[Approval, ...] = (
       why="needs the corrective action written down (what was done and the re-sample); the alert stays open until then"),
     A("exh_close", "field", "Closing an exhauster trip", ("POST /api/ops/exhauster/{ref}/close",), ("operations", "add"),
       why="only with a discharge record at a treatment works (GPS and photo); restarts the tank's reminder clock"),
+    A("gate_withdraw", "governance", "Withdrawing a phase-gate sign-off", ("POST /api/admin/phase-gates/{phase}/withdraw",), ("phase_gates", "approve"),
+      why="with a reason; the gate's live test keeps running and the owner signs again when it passes"),
     A("exh_cancel", "field", "Cancelling an exhauster booking", ("POST /api/ops/exhauster/{ref}/cancel",), ("operations", "add"),
       why="only before payment; a paid job goes through the invoice cancellation and a refund"),
 )

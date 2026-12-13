@@ -5579,3 +5579,100 @@ INSERT INTO dms_types (code, label, category, retention_years, retention_from, c
  ('OPS_PHOTO','Field photo: job card before / after, exhauster pickup and discharge','TECHNICAL',3,'CREATED',FALSE,FALSE,NULL,TRUE,'v4.31'),
  ('OPS_LAB','Laboratory result sheet (water / effluent)','TECHNICAL',7,'FY_END',FALSE,FALSE,NULL,TRUE,'v4.31')
 ON CONFLICT (code) DO NOTHING;
+
+-- ============================================================================================ v4.32: reporting, phase gates, backups
+CREATE TABLE IF NOT EXISTS rpt_settings (key TEXT PRIMARY KEY, value JSONB, updated_by TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS rpt_reports (
+    id            SERIAL PRIMARY KEY,
+    name          TEXT NOT NULL,
+    description   TEXT,
+    spec          JSONB NOT NULL,                            -- dataset, fields, group_by, measures, filters, sort, chart
+    owner         TEXT NOT NULL,
+    shared        BOOLEAN NOT NULL DEFAULT FALSE,           -- everyone with the dataset's right sees it
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS rpt_schedules (
+    id            SERIAL PRIMARY KEY,
+    report_id     INTEGER NOT NULL REFERENCES rpt_reports (id),
+    frequency     TEXT NOT NULL CHECK (frequency IN ('DAILY', 'WEEKLY', 'MONTHLY')),
+    hour          INTEGER NOT NULL DEFAULT 7,
+    weekday       INTEGER NOT NULL DEFAULT 0,
+    monthday      INTEGER NOT NULL DEFAULT 1,
+    format        TEXT NOT NULL DEFAULT 'PDF' CHECK (format IN ('PDF', 'XLSX')),
+    recipients    TEXT[] NOT NULL,
+    active        BOOLEAN NOT NULL DEFAULT TRUE,
+    next_run      TIMESTAMPTZ NOT NULL,
+    last_run      TIMESTAMPTZ,
+    created_by    TEXT NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_rpt_schedules_report ON rpt_schedules (report_id);
+CREATE TABLE IF NOT EXISTS rpt_deliveries (
+    id            BIGSERIAL PRIMARY KEY,
+    schedule_id   INTEGER NOT NULL REFERENCES rpt_schedules (id),
+    username      TEXT NOT NULL,
+    status        TEXT NOT NULL,                             -- SENT, KEPT (no email), SKIPPED (no right / no user)
+    note          TEXT,
+    doc_id        BIGINT,
+    at            TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_rpt_deliveries_schedule ON rpt_deliveries (schedule_id);
+CREATE TABLE IF NOT EXISTS gate_bc_tb (                      -- Business Central's trial balance, month end, accounts mapped to the ERP's
+    month         DATE NOT NULL,
+    account_no    TEXT NOT NULL,
+    balance       NUMERIC(18,2) NOT NULL,                    -- debit positive
+    imported_by   TEXT NOT NULL,
+    imported_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (month, account_no)
+);
+CREATE TABLE IF NOT EXISTS gate_signoffs (
+    id            SERIAL PRIMARY KEY,
+    phase         INTEGER NOT NULL CHECK (phase BETWEEN 0 AND 4),
+    signed_by     TEXT NOT NULL,
+    at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+    note          TEXT,
+    evidence      JSONB,
+    withdrawn     BOOLEAN NOT NULL DEFAULT FALSE,
+    withdrawn_by  TEXT,
+    withdrawn_note TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_gate_signoffs_phase ON gate_signoffs (phase);
+CREATE TABLE IF NOT EXISTS bk_settings (key TEXT PRIMARY KEY, value JSONB, updated_by TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS bk_backups (
+    id            SERIAL PRIMARY KEY,
+    kind          TEXT NOT NULL CHECK (kind IN ('MANUAL', 'SCHEDULED')),
+    status        TEXT NOT NULL CHECK (status IN ('RUNNING', 'OK', 'FAILED', 'PRUNED')),
+    started_by    TEXT NOT NULL,
+    started_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    finished_at   TIMESTAMPTZ,
+    db_file       TEXT,
+    files_file    TEXT,
+    size_bytes    BIGINT,
+    sha256        TEXT,
+    tables        INTEGER,
+    counts        JSONB,
+    encrypted     BOOLEAN NOT NULL DEFAULT FALSE,
+    copied_to     TEXT,
+    manifest      JSONB,
+    error         TEXT,
+    verified_at   TIMESTAMPTZ,
+    verified_ok   BOOLEAN,
+    restore_tested_at TIMESTAMPTZ,
+    restore_ok    BOOLEAN,
+    restore_note  JSONB,
+    pruned_at     TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS ix_bk_backups_started ON bk_backups (started_at);
+CREATE TABLE IF NOT EXISTS bk_events (
+    id            BIGSERIAL PRIMARY KEY,
+    backup_id     INTEGER REFERENCES bk_backups (id),
+    kind          TEXT NOT NULL,                             -- DOWNLOAD, TEST_RESTORE
+    by_user       TEXT NOT NULL,
+    note          TEXT,
+    at            TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_bk_events_backup ON bk_events (backup_id);
+INSERT INTO dms_types (code, label, category, retention_years, retention_from, confidential, watermark, note, builtin, updated_by) VALUES
+ ('REPORT','Report sent on a schedule (PDF / Excel)','ADMIN',2,'CREATED',TRUE,FALSE,NULL,TRUE,'v4.32')
+ON CONFLICT (code) DO NOTHING;

@@ -65,6 +65,9 @@ const FixedAssets = lazy(() => import("./pages/FixedAssets"));
 const Inventory = lazy(() => import("./pages/Inventory"));
 const Fleet = lazy(() => import("./pages/Fleet"));
 const People = lazy(() => import("./pages/People"));
+const Insight = lazy(() => import("./pages/Insight"));
+const Backups = lazy(() => import("./pages/Backups"));
+const PhaseGates = lazy(() => import("./pages/PhaseGates"));
 const Operations = lazy(() => import("./pages/Operations"));
 const MyMaterials = lazy(() => import("./pages/Inventory").then((m) => ({ default: m.MyMaterials })));
 const Tax = lazy(() => import("./pages/Tax"));
@@ -189,6 +192,9 @@ function App() {
           <Route path="/finance/inventory" element={<Inventory />} />
           <Route path="/fleet" element={<Fleet />} />
           <Route path="/people" element={<People />} />
+          <Route path="/insight" element={<Insight />} />
+          <Route path="/admin/backups" element={<Backups />} />
+          <Route path="/admin/phase-gates" element={<PhaseGates />} />
           <Route path="/operations" element={<Operations />} />
           <Route path="/my/materials" element={<MyMaterials />} />
           <Route path="/finance/tax" element={<Tax />} />

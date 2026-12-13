@@ -32,6 +32,7 @@ export const NAV: Group[] = [
     ["/cis/collections", "Collections workbench"], ["/cis/collections/orders", "Disconnections & reconnections"], ["/cis/collections/arrangements", "Payment arrangements"],
     ["/cis/debt", "Promises & messages"]] },
   { key: "reports", label: "Analysis & reports", icon: "eye", links: [
+    ["/insight", "Dashboards & report builder"], ["/insight?tab=wasreb", "WASREB pack"], ["/insight?tab=board", "Board pack"],
     "Billing",
     ["/validation", "Pre-billing checks"], ["/analysis/billing", "Billing analysis"], ["/account", "Account history"], ["/reports/billing", "Billing report"],
     ["/reports/weekly", "Weekly billing"], ["/reports/sales", "Sales summary"], ["/reports/volumes", "Billed volumes"], ["/reports/adjustments", "Billing adjustments"],
@@ -51,7 +52,7 @@ export const NAV: Group[] = [
     ["/perf", "Overview"], ["/perf/dash/FIN", "Departments"], ["/perf/entry", "KPI entry & imports"], ["/perf/settings", "Targets"]] },
   { key: "waris", label: "WASREB", icon: "drop", links: WARIS_LINKS.map(([k, l]) => [`/waris/${k}`, l] as [string, string]) },
   { key: "system", label: "Admin", icon: "gear", links: [
-    ["/settings", "Settings"], ["/admin", "Users & rights"], ["/admin/access", "Access reviews & SoD"], ["/admin/security", "Security & SoD rules"], ["/records", "Document library"], ["/integrations", "Integrations"], ["/admin/mobile", "Employee mobile app"], ["/admin/audit", "Audit trail"], ["/audit", "Change log"],
+    ["/settings", "Settings"], ["/admin", "Users & rights"], ["/admin/access", "Access reviews & SoD"], ["/admin/security", "Security & SoD rules"], ["/records", "Document library"], ["/integrations", "Integrations"], ["/admin/mobile", "Employee mobile app"], ["/admin/backups", "Backups"], ["/admin/phase-gates", "Phase gates"], ["/admin/audit", "Audit trail"], ["/audit", "Change log"],
     "Billing setup",
     ["/config/tariffs", "Tariffs"], ["/config/sewer-methods", "Sewer billing"], ["/cis/settings", "Billing settings"], ["/cis/collections/policy", "Collections policy"]] },
 ];

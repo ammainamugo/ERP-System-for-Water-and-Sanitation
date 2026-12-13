@@ -174,6 +174,14 @@ def job_run(req: Request, key: str):
     return _plain(core.run_job(key))
 
 
+@router.get("/integration-guide")
+def integration_guide():
+    """v4.32: the integration guide (markdown), written from the running application: every partner and call-back endpoint and every connector."""
+    from fastapi.responses import PlainTextResponse
+    from .. import integration_docs
+    return PlainTextResponse(integration_docs.markdown(), media_type="text/markdown")
+
+
 @router.get("/calls")
 def calls(connector: str = "", limit: int = 200):
     return _plain(db.fetch_all(f"""SELECT * FROM hub_calls {'WHERE connector=%s' if connector else ''} ORDER BY id DESC LIMIT %s""",

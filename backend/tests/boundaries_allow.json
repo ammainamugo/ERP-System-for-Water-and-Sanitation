@@ -34,6 +34,9 @@
   "bc_settings": "budgetctl",
   "bill_type_map": "core",
   "billing_listing": "core",
+  "bk_backups": "backups",
+  "bk_events": "backups",
+  "bk_settings": "backups",
   "bs_opening": "perf",
   "budget_line_changes": "perf",
   "budget_lines": "perf",
@@ -184,6 +187,8 @@
   "fleet_tickets": "fleet",
   "fleet_trips": "fleet",
   "fleet_vehicles": "fleet",
+  "gate_bc_tb": "reporting",
+  "gate_signoffs": "reporting",
   "gl_account_dims": "gl",
   "gl_accounts": "gl",
   "gl_attachments": "gl",
@@ -305,6 +310,10 @@
   "rf_frameworks": "gl",
   "rf_lines": "gl",
   "rf_map": "gl",
+  "rpt_deliveries": "reporting",
+  "rpt_reports": "reporting",
+  "rpt_schedules": "reporting",
+  "rpt_settings": "reporting",
   "sewer_billing_method": "core",
   "sod_rules": "approvals",
   "stat_rates": "people",
@@ -347,6 +356,9 @@
    "cis_settings",
    "crm.notification",
    "crm.ticket"
+  ],
+  "backups": [
+   "sys_users"
   ],
   "cis": [
    "account_dim",
@@ -468,6 +480,40 @@
   ],
   "procurement": [
    "ap_suppliers"
+  ],
+  "reporting": [
+   "ap_grns",
+   "ap_invoices",
+   "ap_orders",
+   "ap_suppliers",
+   "cash_accounts",
+   "cash_book",
+   "cis_accounts",
+   "cis_invoices",
+   "cis_payments",
+   "cis_readings",
+   "crm.category",
+   "crm.ticket",
+   "fa_assets",
+   "fleet_fuel",
+   "fleet_vehicles",
+   "gl_accounts",
+   "gl_posting_lines",
+   "gl_postings",
+   "hr_employees",
+   "hr_positions",
+   "leave_requests",
+   "ops_assets",
+   "ops_daily_logs",
+   "ops_exhauster_jobs",
+   "ops_params",
+   "ops_tests",
+   "ops_work_orders",
+   "ops_works",
+   "pay_bc_results",
+   "pay_runs",
+   "pay_slips",
+   "sys_users"
   ]
  },
  "imports": {
@@ -484,6 +530,10 @@
    "cis",
    "core",
    "crm"
+  ],
+  "backups": [
+   "core",
+   "hub"
   ],
   "budgetctl": [
    "approvals",
@@ -516,6 +566,7 @@
    "analysis",
    "approvals",
    "auth",
+   "backups",
    "budgetctl",
    "cash",
    "cis",
@@ -536,6 +587,7 @@
    "portal",
    "procurement",
    "receivables",
+   "reporting",
    "tax"
   ],
   "crm": [
@@ -660,6 +712,17 @@
    "etims",
    "gl",
    "hub",
+   "perf"
+  ],
+  "reporting": [
+   "approvals",
+   "budgetctl",
+   "core",
+   "dms",
+   "gl",
+   "hub",
+   "operations",
+   "people",
    "perf"
   ],
   "tax": [

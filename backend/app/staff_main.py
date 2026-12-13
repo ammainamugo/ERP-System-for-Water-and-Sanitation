@@ -32,10 +32,11 @@ ALLOWED = ("/api/auth/", "/api/health", "/api/mobile/", "/api/cis/field", "/api/
            "/api/fixed-assets/scan/", "/api/fixed-assets/counts", "/api/fixed-assets/assets/",
            "/api/inventory/my/", "/api/inventory/scan/", "/api/inventory/requests", "/api/inventory/counts", "/api/inventory/costs",   # v4.29
            "/api/fleet/my/",
-           "/api/people/my/",                                                              # v4.31: payslips, P9, leave, my details
+           "/api/people/my/", "/api/insight/dashboards",                                  # v4.32: my role dashboard
+                                                                         # v4.31: payslips, P9, leave, my details
            "/api/ops/my/", "/api/ops/logs", "/api/ops/tests", "/api/ops/works", "/api/ops/params")   # v4.31: driver and technician jobs, plant logs                                                               # v4.30             # v4.26: scan a label, verify, record maintenance                                                           # v4.25: my staff debts on the phone                                                      # v4.23: requisitions on the phone
 
-app = FastAPI(title="Employee mobile app", version="4.31.0", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Employee mobile app", version="4.32.0", docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(mobile.router)
 from . import maps as _maps  # noqa: E402
 app.include_router(_maps.public)
@@ -69,6 +70,8 @@ from .people import api as _people_api  # noqa: E402  v4.31: me (payslips, leave
 app.include_router(_people_api.router)
 from .operations import api as _ops_api  # noqa: E402  v4.31: plant logs, exhauster and work-order jobs
 app.include_router(_ops_api.router)
+from .reporting import api as _insight_api  # noqa: E402  v4.32: the role dashboard on the phone
+app.include_router(_insight_api.router)
 
 
 class Gate:

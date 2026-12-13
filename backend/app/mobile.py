@@ -28,6 +28,7 @@ FEATURES = {
     "map": ("Map", "Meters and work near me", [("map", "view")]),
     "materials": ("Materials", "Ask the store for fittings for a job; see what was issued and the job's cost", [("requisitions", "add")]),
     "stores": ("Stores", "Issue requests by scanning bin labels and meter serials; count a store", [("inventory", "add")]),
+    "dashboard": ("Dashboard", "The numbers for my role at a glance: collections, NRW, production, payroll cost against budget, cash", [("dashboard", "view")]),
     "myhr": ("My HR", "My payslips, P9, leave balances and requests (with a relief officer), the team calendar, changes to my details", [("requisitions", "add")]),
     "plant": ("Plant log", "The daily log of a works or borehole (bulk meter, pump hours, power, chemicals) and water-quality tests", [("operations", "add")]),
     "work": ("Work", "My work orders (photos before and after, labour, findings) and exhauster trips (pickup and discharge with GPS and photos)", [("requisitions", "add")]),

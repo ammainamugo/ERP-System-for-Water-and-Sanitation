@@ -80,6 +80,11 @@ MODULES = {
     "hr": ("HR: establishment and positions, recruitment, staff records, contracts, appraisals, training, discipline, changes of details, exits and clearance, leave (approve = leave, changes of details)", "People"),
     "payroll": ("Payroll: elements, standing and one-month items, statutory rates (dated, approved), monthly runs, payslips, bank, P10, SHA, NSSF and P9 files, parallel run with Business Central (approve = payroll, rates)", "People"),
     "operations": ("Operations: works and daily plant logs, water and effluent quality, DMAs and the water balance, sewer and treatment, exhausters and the septic register, network assets, PM plans and work orders (approve = closing jobs)", "Field operations"),
+    "report_builder": ("Report builder: build, save, export and schedule reports on the datasets the user's other rights open", "Reports"),
+    "board_pack": ("Board pack (finance, commercial, operations, people, WASREB indicators, phase gates) as PDF", "Reports"),
+    "phase_gates": ("Phase gates: the live exit tests for go-live; named owners sign off (set owners: edit)", "Admin"),
+    "backups": ("Backups: see them, back up now, verify and test-restore (settings: edit)", "Admin"),
+    "backup_download": ("Download backup files (they hold every customer's data: give to very few)", "Admin"),
     "requisitions": ("Purchase requisitions: raise them with the budget left in view (approve = approve requisitions, cancel approved ones)", "Budget"),
     "audit": ("Audit trail", "Administration"),
     "admin": ("Users, profiles & rights", "Administration"),
@@ -106,7 +111,8 @@ NEW_MODULES = {"recurring", "messaging",      # v3.11
                "procurement",                                                                                  # v4.28
                "inventory",                                                                                    # v4.29
                "fleet",                                                                                        # v4.30
-               "hr", "payroll", "operations"}                                                                                        # v4.30
+               "hr", "payroll", "operations",
+               "report_builder", "board_pack", "phase_gates", "backups", "backup_download"}                                                                                        # v4.30
 # the approval queue is open to every signed-in user: what each person sees and can decide follows the
 # water / sewer level 1 / 2 rights above (checked in connections.decide)
 SELF_CHECKED = {"nc_approval", "my_approvals", "dms_record"}   # v4.20 dms_record: a document opens for whoever may see its record
@@ -120,7 +126,7 @@ def _r(**kw):
 
 # "see everything" profiles do not get the live customer sign-in codes (otp_desk: reading one lets you reset a customer's
 # portal password) or staff-conduct tickets; those are given deliberately to the people who need them
-SENSITIVE_VIEW = ("admin", "otp_desk", "crm_restricted")
+SENSITIVE_VIEW = ("admin", "otp_desk", "crm_restricted", "backup_download")
 VIEW_ALL = {m: ["view"] for m in MODULES if m not in SENSITIVE_VIEW}
 
 BUILTIN_PROFILES = {
@@ -131,7 +137,7 @@ BUILTIN_PROFILES = {
         documents="vaedp", dashboard="v", cis_accounts="v", customers="v", adjustments="v", payments="v", gl="v", crm_tickets="v")),
     "Finance manager": ("Approves re-allocations, reversals and refunds up to KES 500,000, releases refunds, guarantee credits, reconciliation", _r(mobile_app="v", bank_recon="vaep", 
         dashboard="v", reports="v", analysis="v", cis_accounts="v", cis_invoices="v", payments="vep", refunds="vep", revenue_l2="vp", adjustments="vp", debt="v",
-        integrity="v", collections_l2="vp", cash="vp", imprest="va", budget="vp", requisitions="vp", payables="vp", receivables="vp", fixed_assets="vp", tax="vp", procurement="vp", inventory="vp", fleet="vp", payroll="vp", operations="v")),
+        integrity="v", collections_l2="vp", cash="vp", imprest="va", budget="vp", requisitions="vp", payables="vp", receivables="vp", fixed_assets="vp", tax="vp", procurement="vp", inventory="vp", fleet="vp", payroll="vp", operations="v", report_builder="va", board_pack="v", phase_gates="v", waris="v")),
     "Billing officer": ("Readings, billing drafts, invoices, accounts", _r(
         crm_tickets="vae", adjustments="vae", recurring="v", messaging="va", dashboard="v", data="vae", analysis="vae", reports="v", cis_accounts="vae", cis_readings="vae", cis_billing="va",
         cis_invoices="va", map="v", customers="v", payments="v", field="v", disconnections="v", debt="v", meters="v")),
@@ -226,6 +232,9 @@ for _name, (_d, _rights) in BUILTIN_PROFILES.items():
 # ------------------------------------------------------------------ request -> module/action
 # first match wins
 ROUTES = [
+    (r"^/api/admin/phase-gates", "phase_gates"),                       # v4.32
+    (r"^/api/admin/backups/\d+/download", "backup_download"),          # v4.32: the files themselves
+    (r"^/api/admin/backups", "backups"),                               # v4.32
     (r"^/api/auth/", None),
     (r"^/api/admin/audit", "audit"),
     (r"^/api/admin/", "admin"),
@@ -244,6 +253,10 @@ ROUTES = [
     (r"^/api/payables", "payables"),                                   # v4.24: payables
     (r"^/api/receivables/my", "imprest"),                              # v4.25: my staff debts and advance requests
     (r"^/api/receivables", "receivables"),                             # v4.25: receivables (non-water)
+    (r"^/api/insight/dashboards", "dashboard"),                        # v4.32: everyone; each number shown only with its module's right
+    (r"^/api/insight/packs/wasreb", "waris"),                          # v4.32: the WASREB indicator pack
+    (r"^/api/insight/packs/board", "board_pack"),                      # v4.32: the board pack
+    (r"^/api/insight", "report_builder"),                              # v4.32: builder, saved and scheduled reports (datasets checked in code)
     (r"^/api/people/my/", "requisitions"),                             # v4.31: my payslips, leave and details
     (r"^/api/people/payroll", "payroll"),                              # v4.31: payroll
     (r"^/api/people", "hr"),                                           # v4.31: HR and leave

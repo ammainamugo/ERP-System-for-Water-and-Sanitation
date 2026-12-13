@@ -22,7 +22,7 @@ STATIC_DIR = Path(os.getenv("STATIC_DIR", Path(__file__).resolve().parents[1] / 
 
 
 def build(entry: str = "customer.html", title: str = "Customer website & portal", server: str = "customer") -> FastAPI:
-    app = FastAPI(title=title, version="4.31.0", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title=title, version="4.32.0", docs_url=None, redoc_url=None, openapi_url=None)
     app.include_router(site_api.router)
     from . import maps as _maps
     app.include_router(_maps.public)          # v4.10.1 map config and directions (our routing server)

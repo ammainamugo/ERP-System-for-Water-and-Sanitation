@@ -12,6 +12,7 @@ import FieldTrips from "./FieldTrips";
 import FieldPeople from "./FieldPeople";
 import FieldPlant from "./FieldPlant";
 import FieldWork from "./FieldWork";
+import FieldDashboard from "./FieldDashboard";
 
 /* Phone app for field staff. What each person sees follows their profile: meter readers get routes and readings,
    technicians their installation jobs, disconnection officers their orders, credit staff the payment prompt and
@@ -38,6 +39,7 @@ const CAPTIONS: Record<string, [string, string]> = {
   look: ["Account lookup", "Balance, bill, statement and directions for any account."],
   map: ["Map", "Meters near you; tap one for directions inside the app."],
   materials: ["Materials", "Ask the store for fittings for a job; the job's cost shows as soon as they are issued."],
+  dashboard: ["Dashboard", "The numbers for my role; tap one for the records behind it."],
   myhr: ["My HR", "Payslips and P9, leave with a relief officer, changes to my details (HR approves)."],
   plant: ["Plant log", "The works' daily log by 10:00 (kept on the phone when offline) and water-quality tests."],
   work: ["Work", "My work orders and exhauster trips: photos, GPS, hours and findings."],
@@ -93,7 +95,7 @@ export default function Field() {
   const f = mobile?.features ?? {};
   const tabs: [string, string, boolean][] = [["home", "Home", true], ["read", "Read", !!can.read], ["reread", "Re-reads", !!can.read], ["cases", "Cases", !!f.cases],
     ["cut", "Orders", !!can.disconnect], ["tasks", "Tasks", !!f.tasks], ["approve", "Approve", !!f.approvals], ["survey", "Survey", !!can.survey], ["fix", "Repairs", !!can.repair],
-    ["jobs", "Jobs", !!can.install], ["look", "Look up", !!can.accounts], ["map", "Map", !!can.map], ["materials", "Materials", !!f.materials], ["stores", "Stores", !!f.stores], ["trips", "Trips", !!f.trips], ["plant", "Plant", !!f.plant], ["work", "Work", !!f.work], ["myhr", "HR", !!f.myhr], ["assets", "Assets", !!f.assets], ["me", "Me", true]];
+    ["jobs", "Jobs", !!can.install], ["look", "Look up", !!can.accounts], ["map", "Map", !!can.map], ["materials", "Materials", !!f.materials], ["stores", "Stores", !!f.stores], ["trips", "Trips", !!f.trips], ["plant", "Plant", !!f.plant], ["work", "Work", !!f.work], ["myhr", "HR", !!f.myhr], ["dashboard", "Numbers", !!f.dashboard], ["assets", "Assets", !!f.assets], ["me", "Me", true]];
   if (blocked) return <div className="field"><div className="field-body"><div className="callout warn" style={{ marginTop: 40 }}><b>{blocked}</b></div>
     <button className="secondary" style={{ width: "100%" }} onClick={signOut}>Sign out</button></div></div>;
   return (
@@ -125,6 +127,7 @@ export default function Field() {
         {tab === "stores" && <FieldStores />}
         {tab === "trips" && <FieldTrips />}
         {tab === "myhr" && <FieldPeople />}
+        {tab === "dashboard" && <FieldDashboard />}
         {tab === "plant" && <FieldPlant send={send} />}
         {tab === "work" && <FieldWork />}
       </div>

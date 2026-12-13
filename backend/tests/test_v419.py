@@ -326,7 +326,7 @@ def test_inbox_every_provider_runs_and_coverage_is_declared():
     # approvals with nothing that waits (asked and decided in one step, or a list order) are listed as not covered
     assert {x["key"] for x in body["not_covered"]} == {"exception_close", "receipt_case", "hold_release", "crm_key", "meter_swap",
                                                        "gl_reverse", "disconnection_order", "cash_entry_reverse", "grn_reverse", "ar_receipt_reverse", "fa_dep_reverse", "fa_count_close", "proc_prequal", "proc_contract_close", "fleet_alloc_reverse", "fleet_incident_close",
-                                                       "leave_cancel", "payroll_cancel", "payslip_release", "wo_cancel", "ops_compliance_close", "exh_close", "exh_cancel"}
+                                                       "leave_cancel", "payroll_cancel", "payslip_release", "wo_cancel", "ops_compliance_close", "exh_close", "exh_cancel", "gate_withdraw"}
     assert set(body["covered"]) | {x["key"] for x in body["not_covered"]} == set(BY_KEY)
 
 

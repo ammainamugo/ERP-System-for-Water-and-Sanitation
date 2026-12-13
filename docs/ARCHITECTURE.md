@@ -1567,3 +1567,53 @@ drivers) and the staff app.
 * **Tests**: `tests/test_v431.py` (20 tests) — every acceptance test of both modules, plus the payroll order, floor, pro-rata, journal
   and loans, the statutory files, unpaid leave to payroll, effluent and sludge, the jetting card, SCADA, access, the phone and the tax
   returns. Payroll tests use months of their own; rate-change tests years 9000–9999, restoring the rate a month later.
+
+# v4.32 — Reporting, phase gates and backups
+
+## The question
+
+The roadmap's platform items: "management sees the utility's health on one screen; the board and WASREB get their packs without
+rework" (report builder, scheduled reports, role dashboards, board and WASREB packs, drill-down), the phase gate checker ("no phase
+is declared done on opinion"), and — asked for with this release — daily automated and manual backups by the administrator's
+settings, plus a written guide to every integration API.
+
+## The decision
+
+* **`app/reporting`** is a read-only layer over the modules' tables (`boundaries_allow.json` lists its reads; it writes only its
+  own `rpt_*` and `gate_*` tables). `datasets.py` names 18 fixed queries with typed fields and the module right each needs.
+  `builder.py` turns a spec (dataset, fields, filters, group_by with date buckets day / month / financial quarter / financial
+  year / year, measures, sort) into SQL using only those names — identifiers are whitelisted, values are parameters — and checks
+  the caller's rights (`approvals.delegation.rights_of`, so delegated rights count). `drill` turns a grouped row back into
+  filters. Relative periods (`last_month`, `this_fy` …) are resolved on the day a report runs. Excel by openpyxl, PDF by reportlab.
+* **Schedules** (`rpt_schedules`, hub job `reports_scheduled` every 5 minutes): each recipient's file is made with that
+  recipient's rights; a recipient without the dataset's right is recorded SKIPPED and gets nothing. Files go to the document
+  library (type REPORT) and by email (attachments by DMS id); deliveries are logged.
+* **Dashboards** (`dashboards.py`): each number is computed by its own module's query and carries a builder spec for the same
+  figure; `reconcile` runs both and lists differences (the roadmap's reconciliation test runs it for every role). A number is
+  shown only to people with its module's right. The staff app shows the same tiles (feature `dashboard`).
+* **Packs** (`packs.py`): the WASREB indicators from bills, payments, readings, plant logs, quality tests, the ledger and payroll
+  (service-area population and persons per connection are settings); "complete" when every indicator can be worked out. The
+  board pack assembles highlights, finance, billing and collections, operations, people, the WASREB table and the gates.
+* **Phase gates** (`gates.py`): five live tests; Business Central's trial balance is imported per month (`gate_bc_tb`, accounts
+  already mapped) and compared with `posting.account_balances` at month end; sign-off (`gate_signoffs`) only by the phase's owner
+  (setting `gate_owner_<n>`) and only while the test passes, with the evidence stored; withdrawal is in the approvals register.
+* **`app/backups`**: `pg_dump -Fc` of the configured database plus a tar.gz of `DATA_DIR` (uploads, documents; not the backups,
+  inbox or tmp), checked with `pg_restore --list` (every table's data present) and SHA-256 per file, encrypted with AES-256-GCM in
+  4 MiB chunks (key by scrypt from `BACKUP_PASSPHRASE`; `python -m app.backups decrypt`), copied to `BACKUP_COPY_DIR` and re-hashed
+  there, recorded in `bk_backups` with a manifest. Retention is grandfather-father-son over good scheduled backups plus the newest N
+  manual ones; pruning deletes the files here and in the copy. Hub job `backups` (5 minutes) starts the day's backup once its time
+  has passed (once a day), raises BACKUP_STALE when the last good one is older than the setting and BACKUP_FAILED at once on
+  failure (with email to the named users). A test restore creates `<db>_restoretest`, restores, compares the table count and key
+  row counts recorded at backup time, and drops it. Downloads need the separate right `backup_download` (not in "see everything"
+  profiles) and are logged in `bk_events`. Real restores are a server procedure (manual chapter 28), never a browser action. The
+  Docker image installs postgresql-client-16 from the PostgreSQL apt repository so pg_dump matches the server.
+* **`app/integration_docs.py`** writes `docs/INTEGRATIONS.md` and `docs/integrations.json` from the running application (every
+  route under `/api/public/` and `/api/integration/`, every hub connector with secret and setting names); the manual's integration
+  chapter is built from the JSON; `/api/hub/integration-guide` serves it; a test fails when the committed guide misses an endpoint.
+
+## Tests
+
+`tests/test_v432.py` (11): builder grouping, drill and injection refusals; datasets by rights; every dashboard number reconciles
+for every role; a scheduled report skips a recipient without the right; the WASREB pack's arithmetic; a gate signed only by its
+owner while it passes; a manual backup checked, encrypted, copied, restored and decrypted (a damaged copy caught); a failed backup
+alerts and the daily one starts once at its time; retention; access; the integration guide complete.

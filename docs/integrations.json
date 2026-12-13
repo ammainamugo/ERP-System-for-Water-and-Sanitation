@@ -1,0 +1,753 @@
+{
+ "version": "4.32.0",
+ "principles": [
+  "**One door.** Every outside system enters through the endpoints in part 2 and leaves through the connectors in part 3. Nothing else is reachable from the internet except the customer website and apps.",
+  "**Stored first, processed once.** Each inbound message is written raw to the integration hub (Admin \u2192 Integrations \u2192 Inbound) before it is processed, keyed by the sender's own reference (M-Pesa TransID, CheckoutRequestID, X-Event-Id \u2026). The same message again is answered without being processed twice. An authorised user can replay a stored message.",
+  "**Outages delay work, never lose it.** Outbound work goes to the hub's outbox with retries and back-off; where two connectors do the same job (two SMS providers, eTIMS VSCU and OSCU) the second takes over when the first is down.",
+  "**Secrets by name only.** Keys, passwords and tokens are set in `.env` (or the hub's vault, Admin \u2192 Integrations); this guide, the screens and the logs show only their names. Share setting names with partners, never values.",
+  "**Authentication.** Partner calls carry `X-CRM-Key` (the integration key, made in Settings \u2192 CRM link and shown once). Call-backs carry a token in the URL path (`MPESA_CALLBACK_TOKEN`, `CRM_WEBHOOK_TOKEN`) and, for signed webhooks, `X-Signature` = hex HMAC-SHA256 of the raw body with `<CONNECTOR>_WEBHOOK_SECRET`. Safaricom call-backs can also be held to Safaricom's IP addresses (connector setting `enforce_ip_allowlist`).",
+  "**Formats.** JSON in UTF-8 unless stated (USSD gateways post form fields and get plain text). Dates ISO 8601; times with their offset (Nairobi is +03:00); money in KES with two decimals; volumes in m\u00b3.",
+  "**Limits.** Public endpoints are rate-limited per caller (HTTP 429 with a message); partner endpoints by key. Errors come back as HTTP 4xx with `{\"detail\": \"\u2026\"}` in plain words."
+ ],
+ "guides": [
+  {
+   "title": "M-Pesa (Safaricom Daraja)",
+   "group": "PAYMENTS",
+   "paragraphs": [
+    "**Customer payments (C2B, paybill).** Register with Safaricom: validation URL `https://SERVER:8001/api/public/mpesa/validate/<MPESA_CALLBACK_TOKEN>` and confirmation URL `\u2026/api/public/mpesa/c2b/<MPESA_CALLBACK_TOKEN>`. Validation accepts only an account number (or new-connection application) that exists (`ResultCode 0`), else `C2B00012`. Confirmation stores the message, posts the receipt once per `TransID` and answers `{\"ResultCode\":0}`; a payment that cannot be matched is kept for reconciliation (Payments \u2192 Exceptions).",
+    "**Payment prompts (STK push)** from the customer apps, cashiers and exhauster bookings: `MPESA_CONSUMER_KEY`, `MPESA_CONSUMER_SECRET`, `MPESA_SHORTCODE`, `MPESA_PASSKEY`, `MPESA_ENV` (sandbox / production) and `MPESA_CALLBACK_URL` = `\u2026/api/public/mpesa/stk/<MPESA_CALLBACK_TOKEN>`. The result is matched by `CheckoutRequestID`.",
+    "**Payouts (B2C / B2B)** for refunds and supplier payments: connector `mpesa_payouts` (`MPESA_B2C_CONSUMER_KEY`, `MPESA_B2C_CONSUMER_SECRET`, `MPESA_B2C_SECURITY_CREDENTIAL`); results to `/api/public/hub/mpesa_payout_result`.",
+    "`MPESA_SANDBOX_AUTOPAY` exists only for the sandbox and must never be switched on in production."
+   ]
+  },
+  {
+   "title": "SMS",
+   "group": "MESSAGING",
+   "paragraphs": [
+    "Primary provider Africa's Talking (`AT_USERNAME`, `AT_API_KEY`, `AT_SENDER`); a second provider with any JSON send API (connector `sms_http`: `url`, `to_field`, `text_field`, `sender_id`, `auth_header`, `auth_prefix` and the key `SMS2_API_KEY`) takes over when the first is down. Every message is in Customer care \u2192 SMS outbox with its status.",
+    "Inbound SMS (short code) and WhatsApp messages from a gateway: `POST /api/public/crm/inbound/<CRM_WEBHOOK_TOKEN>` with `{\"from\": \"+2547\u2026\", \"text\": \"\u2026\", \"channel\": \"SMS\"|\"WHATSAPP\"}`; the reply text is sent back to the customer."
+   ]
+  },
+  {
+   "title": "USSD",
+   "group": "MESSAGING",
+   "paragraphs": [
+    "The USSD gateway (e.g. Africa's Talking) posts each step to `POST /api/public/crm/ussd/<CRM_WEBHOOK_TOKEN>` as form fields `sessionId`, `serviceCode`, `phoneNumber`, `text` (the answers so far joined by `*`). The reply is plain text starting `CON ` (more to come) or `END ` (finished)."
+   ]
+  },
+  {
+   "title": "WhatsApp (Meta Cloud API)",
+   "group": "MESSAGING",
+   "paragraphs": [
+    "Outbound bills, receipts and messages: `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_ID`; without them a click-to-chat link is offered instead."
+   ]
+  },
+  {
+   "title": "Email",
+   "group": "MESSAGING",
+   "paragraphs": [
+    "SMTP (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`): remittance advices, statements, payslips, scheduled reports, backup failures. Messages wait in the outbox when the server is unreachable."
+   ]
+  },
+  {
+   "title": "KRA eTIMS and GavaConnect",
+   "group": "TAX",
+   "paragraphs": [
+    "**eTIMS**: the virtual sales control unit on our server (connector `etims_vscu`, key `ETIMS_CMC_KEY_VSCU`) signs bill runs in bulk; KRA's online unit (`etims_oscu`, `ETIMS_CMC_KEY_OSCU`) signs counter invoices and takes over when the VSCU is down. Settings: `tin`, `bhf_id`, `dvc_srl_no`, `base_url`. Supplier invoices are checked against eTIMS before approval.",
+    "**GavaConnect** (`GAVA_CONSUMER_KEY`, `GAVA_CONSUMER_SECRET`): PIN and tax-compliance checks of suppliers, payment slips for returns."
+   ]
+  },
+  {
+   "title": "Banks",
+   "group": "BANKS",
+   "paragraphs": [
+    "Statement lines are pulled every six hours for each cash account that names a bank connector (`bank_equity` Jenga, `bank_kcb` Buni, `bank_coop` Connect, `bank_ncba`): key and secret named `<BANK>_\u2026_API_KEY` / `_API_SECRET`; the field names of the bank's JSON are settings, so a change on the bank's side is a setting, not a code change. Banks that push instead post signed JSON to `/api/public/hub/<connector>` (see the hub's signed webhooks)."
+   ]
+  },
+  {
+   "title": "Partners and the CRM link (integration API)",
+   "group": "PARTNERS",
+   "paragraphs": [
+    "Base `https://SERVER:8000/api/integration/v1`, header `X-CRM-Key`. A marketing CRM, call centre or partner can read the catalogue (services, zones, ticket categories), create and update leads, read an account's balance and status, open tickets, pull business events after the last id it has seen (`GET /events?after=`) and acknowledge them (`POST /events/ack`). Events can also be pushed to a webhook (Settings \u2192 CRM link).",
+    "**Meter data gateway**: smart (AMI) and walk-by (AMR) meter head-ends post reads to `POST /api/integration/v1/meter-reads` with `{\"vendor\": \"\u2026\", \"reads\": [{\"meter_no\", \"read_at\", \"value\", \"unit\": \"m3\"|\"l\", \"flags\": [\"LEAK\", \u2026], \"source\": \"AMI\"|\"AMR\"}]}`; reads are validated like any other."
+   ]
+  },
+  {
+   "title": "Exhauster bookings (web, USSD, WhatsApp)",
+   "group": "OPERATIONS",
+   "paragraphs": [
+    "`GET /api/public/ops/exhauster/quote?tank_m3=&distance_km=&informal=` returns the loads, the charge per load and the total from the gazetted tariff. `POST /api/public/ops/exhauster` with `name`, `phone`, `tank_m3`, `distance_km`, `latitude`, `longitude`, `landmark`, `channel` (WEB, USSD, WHATSAPP, APP) books it and returns the job number and quote (also sent by SMS). At most three open quotes per phone a day; an account number from the web is not trusted."
+   ]
+  },
+  {
+   "title": "Fleet tracking (Wialon)",
+   "group": "FLEET",
+   "paragraphs": [
+    "Connector `wialon` (secret `token`, setting `host`): trips of every unit are pulled each hour and matched to work tickets; fuel-card statements and Pesapal Drive exports are imported as files."
+   ]
+  },
+  {
+   "title": "Identity and registration checks",
+   "group": "PEOPLE",
+   "paragraphs": [
+    "**IPRS** (national ID) at hiring: job `iprs`; the simulator `iprs_sim` serves training; a licensed gateway is added as a connector with the same job. **BRS** company searches for suppliers: connector `brs` (secret `token`, setting `base_url`)."
+   ]
+  },
+  {
+   "title": "Signed webhooks into the hub",
+   "group": "HUB",
+   "paragraphs": [
+    "Any connector marked inbound accepts `POST /api/public/hub/<connector>` with a JSON body, `X-Event-Id` (the sender's id, for de-duplication) and `X-Signature` (hex HMAC-SHA256 of the raw body with `<CONNECTOR>_WEBHOOK_SECRET`). The answer is `{\"ok\": true, \"duplicate\": false, \"id\": \u2026}` once the message is stored; processing follows."
+   ]
+  },
+  {
+   "title": "Backups to a second place",
+   "group": "ADMIN",
+   "paragraphs": [
+    "Not an API but an outside system: `BACKUP_DIR` (where backups are written), `BACKUP_COPY_DIR` (a second disk or NAS share mounted on the server, written after each backup and checked byte for byte) and `BACKUP_PASSPHRASE` (encrypts every backup file; keep it in the safe \u2014 without it a backup cannot be read). Decrypt anywhere with `python -m app.backups decrypt <file.enc> <file>`."
+   ]
+  }
+ ],
+ "endpoints": [
+  {
+   "method": "GET",
+   "path": "/api/integration/v1/accounts/{acc}",
+   "auth": "X-CRM-Key header",
+   "summary": "An account's status, balance and last payment (for a call centre or partner).",
+   "group": "External integration API (API key): marketing systems, partners"
+  },
+  {
+   "method": "GET",
+   "path": "/api/integration/v1/applications/{tag}",
+   "auth": "X-CRM-Key header",
+   "summary": "A new-connection application by its payment tag: stage and amount due.",
+   "group": "External integration API (API key): marketing systems, partners"
+  },
+  {
+   "method": "GET",
+   "path": "/api/integration/v1/catalog",
+   "auth": "X-CRM-Key header",
+   "summary": "The reference lists: services, zones, lead statuses and sources, ticket categories, campaigns.",
+   "group": "External integration API (API key): marketing systems, partners"
+  },
+  {
+   "method": "GET",
+   "path": "/api/integration/v1/events",
+   "auth": "X-CRM-Key header",
+   "summary": "Pull mode: events after the last id the CRM has seen (oldest first).",
+   "group": "External integration API (API key): marketing systems, partners"
+  },
+  {
+   "method": "POST",
+   "path": "/api/integration/v1/events/ack",
+   "auth": "X-CRM-Key header",
+   "summary": "Acknowledge events by id (`{\"ids\": [..]}`) so they are not sent again.",
+   "group": "External integration API (API key): marketing systems, partners"
+  },
+  {
+   "method": "POST",
+   "path": "/api/integration/v1/leads",
+   "auth": "X-CRM-Key header",
+   "summary": "Create or update a lead by the CRM's own id (crm_id).",
+   "group": "External integration API (API key): marketing systems, partners"
+  },
+  {
+   "method": "GET",
+   "path": "/api/integration/v1/leads/{key}",
+   "auth": "X-CRM-Key header",
+   "summary": "A lead by the CRM's own id or our lead number.",
+   "group": "External integration API (API key): marketing systems, partners"
+  },
+  {
+   "method": "POST",
+   "path": "/api/integration/v1/meter-reads",
+   "auth": "X-CRM-Key header",
+   "summary": "Meter Data Gateway (v4.1): smart (AMI) and walk-by radio (AMR) meter reads from any head-end system. Body: {\"vendor\": \"...\", \"reads\": [{\"meter_no\", \"read_at\" (ISO), \"value\", \"unit\": \"m3\"|\"l\", \"flags\": [\"LEAK\", ...], \"source\": \"AMI\"|\"AMR\"}]}",
+   "group": "External integration API (API key): marketing systems, partners"
+  },
+  {
+   "method": "POST",
+   "path": "/api/integration/v1/tickets",
+   "auth": "X-CRM-Key header",
+   "summary": "A complaint / enquiry from an outside system: opens a ticket in the CRM module (v4.0). Send `subcategory` (a CRM code such as TEC-NOWATER) or one of the older `category` values; the reply carries the ticket reference.",
+   "group": "External integration API (API key): marketing systems, partners"
+  },
+  {
+   "method": "GET",
+   "path": "/api/public/access-points",
+   "auth": "none (public, rate-limited)",
+   "summary": "v4.7: the address of every front door (for the Apps & portals page and QR codes to install the apps).",
+   "group": ""
+  },
+  {
+   "method": "GET",
+   "path": "/api/public/access-points/qr.svg",
+   "auth": "none (public, rate-limited)",
+   "summary": "A QR code (SVG) for one of the front doors, to install the apps.",
+   "group": ""
+  },
+  {
+   "method": "GET",
+   "path": "/api/public/consent/{token}",
+   "auth": "token in the path",
+   "summary": "A payer's consent request (opened from the SMS link).",
+   "group": "receipt verification and payer consent"
+  },
+  {
+   "method": "POST",
+   "path": "/api/public/consent/{token}",
+   "auth": "token in the path",
+   "summary": "The payer's answer to a consent request.",
+   "group": "receipt verification and payer consent"
+  },
+  {
+   "method": "GET",
+   "path": "/api/public/crm/categories",
+   "auth": "none (public, rate-limited)",
+   "summary": "The complaint categories a customer can choose.",
+   "group": "CRM self-service"
+  },
+  {
+   "method": "POST",
+   "path": "/api/public/crm/inbound/{token}",
+   "auth": "token in the path",
+   "summary": "SMS short code / WhatsApp webhook: {\"from\": \"+2547\u2026\", \"text\": \"\u2026\", \"channel\": \"SMS\"|\"WHATSAPP\"}.",
+   "group": "CRM self-service"
+  },
+  {
+   "method": "POST",
+   "path": "/api/public/crm/report",
+   "auth": "none (public, rate-limited)",
+   "summary": "Report a problem from the website (leak, burst, no water \u2026): opens a ticket, reference by SMS.",
+   "group": "CRM self-service"
+  },
+  {
+   "method": "POST",
+   "path": "/api/public/crm/track",
+   "auth": "none (public, rate-limited)",
+   "summary": "Track a complaint: reference and the last four digits of the phone; a code is sent by SMS.",
+   "group": "CRM self-service"
+  },
+  {
+   "method": "POST",
+   "path": "/api/public/crm/track/verify",
+   "auth": "none (public, rate-limited)",
+   "summary": "The code from the SMS: the complaint's status.",
+   "group": "CRM self-service"
+  },
+  {
+   "method": "POST",
+   "path": "/api/public/crm/ussd/{token}",
+   "auth": "token in the path",
+   "summary": "USSD gateway step (form fields sessionId, serviceCode, phoneNumber, text); replies `CON \u2026` or `END \u2026`.",
+   "group": "CRM self-service"
+  },
+  {
+   "method": "GET",
+   "path": "/api/public/d/{token}",
+   "auth": "token in the path",
+   "summary": "A document link sent to the customer (SMS, WhatsApp, email, app). Signed and time-limited; no sign-in.",
+   "group": "document links"
+  },
+  {
+   "method": "POST",
+   "path": "/api/public/hub/{connector}",
+   "auth": "X-Signature (HMAC), X-Event-Id",
+   "summary": "For banks, meter head-ends and other partners: a signed JSON callback (X-Signature: hex HMAC-SHA256 of the body with the connector's secret <CONNECTOR>_WEBHOOK_SECRET; X-Event-Id: the sender's id for de-duplication). Public, answered after the message is stored.",
+   "group": "call-backs"
+  },
+  {
+   "method": "GET",
+   "path": "/api/public/maps/config",
+   "auth": "none (public, rate-limited)",
+   "summary": "Map tiles and routing settings for the apps.",
+   "group": ""
+  },
+  {
+   "method": "GET",
+   "path": "/api/public/maps/route/{profile}/{coords}",
+   "auth": "none (public, rate-limited)",
+   "summary": "Directions from our routing server (driving, walking, bicycle).",
+   "group": ""
+  },
+  {
+   "method": "POST",
+   "path": "/api/public/mpesa/c2b/{token}",
+   "auth": "token in the path",
+   "summary": "v4.21: stored raw by the integration hub first; the same TransID again is answered without posting twice.",
+   "group": "call-backs"
+  },
+  {
+   "method": "POST",
+   "path": "/api/public/mpesa/stk/{token}",
+   "auth": "token in the path",
+   "summary": "M-Pesa STK push result (Daraja call-back), matched by CheckoutRequestID.",
+   "group": "call-backs"
+  },
+  {
+   "method": "POST",
+   "path": "/api/public/mpesa/validate/{token}",
+   "auth": "token in the path",
+   "summary": "Validation at the door: only references that resolve to an account or application are accepted.",
+   "group": "call-backs"
+  },
+  {
+   "method": "POST",
+   "path": "/api/public/ops/exhauster",
+   "auth": "none (public, rate-limited)",
+   "summary": "Book an exhauster (web, USSD, WhatsApp, app): job number and quote by SMS.",
+   "group": "exhauster booking"
+  },
+  {
+   "method": "GET",
+   "path": "/api/public/ops/exhauster/quote",
+   "auth": "none (public, rate-limited)",
+   "summary": "Exhauster quote from the gazetted tariff (loads, charge per load, total).",
+   "group": "exhauster booking"
+  },
+  {
+   "method": "GET",
+   "path": "/api/public/pay-tag/{tag}",
+   "auth": "none (public, rate-limited)",
+   "summary": "What a payment tag (new-connection application) is for and how much is due.",
+   "group": "payment tag"
+  },
+  {
+   "method": "GET",
+   "path": "/api/public/receipts/verify/{code}",
+   "auth": "none (public, rate-limited)",
+   "summary": "Check that a receipt is genuine (code printed on it).",
+   "group": "receipt verification and payer consent"
+  },
+  {
+   "method": "GET",
+   "path": "/api/public/site",
+   "auth": "none (public, rate-limited)",
+   "summary": "The customer website's settings (company, paybill, contacts).",
+   "group": "customer website"
+  },
+  {
+   "method": "POST",
+   "path": "/api/public/site/pay/lookup",
+   "auth": "none (public, rate-limited)",
+   "summary": "Confirmation of payee: the masked name of the account holder, never the balance.",
+   "group": "customer website"
+  },
+  {
+   "method": "POST",
+   "path": "/api/public/site/pay/stk",
+   "auth": "none (public, rate-limited)",
+   "summary": "Send an M-Pesa PIN prompt to the customer's own phone; the payment is receipted by the call-back.",
+   "group": "customer website"
+  },
+  {
+   "method": "GET",
+   "path": "/api/public/site/tariffs",
+   "auth": "none (public, rate-limited)",
+   "summary": "The tariff in force (bands and charges).",
+   "group": "customer website"
+  }
+ ],
+ "connectors": [
+  {
+   "key": "bank_coop",
+   "label": "Co-operative Bank (Co-op Connect)",
+   "group": "BANKS",
+   "job": "bank_statements",
+   "direction": "IN",
+   "secrets": [
+    "COOP_CONNECT_API_KEY",
+    "COOP_CONNECT_API_SECRET"
+   ],
+   "settings": [
+    "base_url",
+    "statement_path",
+    "token_path",
+    "lines_field",
+    "date_field",
+    "amount_field",
+    "credit_field",
+    "debit_field",
+    "ref_field",
+    "details_field",
+    "balance_field"
+   ],
+   "note": "Statement lines pulled every six hours for the cash accounts that name this connector."
+  },
+  {
+   "key": "bank_equity",
+   "label": "Equity Bank (Jenga API)",
+   "group": "BANKS",
+   "job": "bank_statements",
+   "direction": "IN",
+   "secrets": [
+    "EQUITY_JENGA_API_KEY",
+    "EQUITY_JENGA_API_SECRET"
+   ],
+   "settings": [
+    "base_url",
+    "statement_path",
+    "token_path",
+    "lines_field",
+    "date_field",
+    "amount_field",
+    "credit_field",
+    "debit_field",
+    "ref_field",
+    "details_field",
+    "balance_field"
+   ],
+   "note": "Statement lines pulled every six hours for the cash accounts that name this connector."
+  },
+  {
+   "key": "bank_kcb",
+   "label": "KCB (Buni)",
+   "group": "BANKS",
+   "job": "bank_statements",
+   "direction": "IN",
+   "secrets": [
+    "KCB_BUNI_API_KEY",
+    "KCB_BUNI_API_SECRET"
+   ],
+   "settings": [
+    "base_url",
+    "statement_path",
+    "token_path",
+    "lines_field",
+    "date_field",
+    "amount_field",
+    "credit_field",
+    "debit_field",
+    "ref_field",
+    "details_field",
+    "balance_field"
+   ],
+   "note": "Statement lines pulled every six hours for the cash accounts that name this connector."
+  },
+  {
+   "key": "bank_ncba",
+   "label": "NCBA",
+   "group": "BANKS",
+   "job": "bank_statements",
+   "direction": "IN",
+   "secrets": [
+    "NCBA_API_API_KEY",
+    "NCBA_API_API_SECRET"
+   ],
+   "settings": [
+    "base_url",
+    "statement_path",
+    "token_path",
+    "lines_field",
+    "date_field",
+    "amount_field",
+    "credit_field",
+    "debit_field",
+    "ref_field",
+    "details_field",
+    "balance_field"
+   ],
+   "note": "Statement lines pulled every six hours for the cash accounts that name this connector."
+  },
+  {
+   "key": "bank_sim",
+   "label": "Bank statement simulator",
+   "group": "BANKS",
+   "job": "bank_statements",
+   "direction": "IN",
+   "secrets": [],
+   "settings": [
+    "simulate_down"
+   ],
+   "note": "For tests and demonstrations: returns the lines queued for an account."
+  },
+  {
+   "key": "gps_sim",
+   "label": "GPS trips simulator",
+   "group": "FLEET",
+   "job": "fleet_gps",
+   "direction": "OUT",
+   "secrets": [],
+   "settings": [
+    "simulate_down"
+   ],
+   "note": "for tests and training: a day of plausible trips per tracked vehicle"
+  },
+  {
+   "key": "wialon",
+   "label": "Wialon (GPS trips)",
+   "group": "FLEET",
+   "job": "fleet_gps",
+   "direction": "OUT",
+   "secrets": [
+    "token"
+   ],
+   "settings": [
+    "host"
+   ],
+   "note": "Wialon Hosting or Wialon Local: trips of every unit, pulled each hour"
+  },
+  {
+   "key": "email_sim",
+   "label": "Email simulator",
+   "group": "MESSAGING",
+   "job": "email",
+   "direction": "OUT",
+   "secrets": [],
+   "settings": [
+    "simulate_down"
+   ],
+   "note": "For tests and demonstrations: keeps the messages instead of sending them."
+  },
+  {
+   "key": "email_smtp",
+   "label": "Email (SMTP)",
+   "group": "MESSAGING",
+   "job": "email",
+   "direction": "OUT",
+   "secrets": [
+    "SMTP_USER",
+    "SMTP_PASSWORD"
+   ],
+   "settings": [
+    "host",
+    "port",
+    "from"
+   ],
+   "note": "Remittance advices, withholding certificates and statements to suppliers."
+  },
+  {
+   "key": "sms_at",
+   "label": "Africa's Talking (SMS)",
+   "group": "MESSAGING",
+   "job": "sms",
+   "direction": "OUT",
+   "secrets": [
+    "AT_USERNAME",
+    "AT_API_KEY",
+    "AT_SENDER"
+   ],
+   "settings": [
+    "sender_id"
+   ],
+   "note": "Primary SMS provider. AT_USERNAME 'sandbox' uses the sandbox."
+  },
+  {
+   "key": "sms_http",
+   "label": "Second SMS gateway (HTTP JSON)",
+   "group": "MESSAGING",
+   "job": "sms",
+   "direction": "OUT",
+   "secrets": [
+    "SMS2_API_KEY"
+   ],
+   "settings": [
+    "url",
+    "to_field",
+    "text_field",
+    "sender_id",
+    "auth_header",
+    "auth_prefix"
+   ],
+   "note": "Any provider with a JSON send API (e.g. Onfon, Advanta, Celcom): used when the first is down."
+  },
+  {
+   "key": "sms_sim",
+   "label": "SMS simulator (tests and demonstrations)",
+   "group": "MESSAGING",
+   "job": "sms",
+   "direction": "OUT",
+   "secrets": [
+    "SMS_SIM_KEY"
+   ],
+   "settings": [
+    "simulate_down"
+   ],
+   "note": "Delivers nowhere. Never switch it on in production."
+  },
+  {
+   "key": "mpesa_c2b",
+   "label": "M-Pesa paybill confirmations (C2B)",
+   "group": "PAYMENTS",
+   "job": "mpesa_in",
+   "direction": "IN",
+   "secrets": [
+    "MPESA_CALLBACK_TOKEN"
+   ],
+   "settings": [
+    "ip_allowlist",
+    "enforce_ip_allowlist"
+   ],
+   "note": "Each confirmation is stored first and posted once, however many times Safaricom sends it."
+  },
+  {
+   "key": "mpesa_stk",
+   "label": "M-Pesa payment prompts (STK callbacks)",
+   "group": "PAYMENTS",
+   "job": "mpesa_in",
+   "direction": "IN",
+   "secrets": [
+    "MPESA_CALLBACK_TOKEN"
+   ],
+   "settings": [
+    "ip_allowlist",
+    "enforce_ip_allowlist"
+   ],
+   "note": ""
+  },
+  {
+   "key": "mpesa_daraja",
+   "label": "M-Pesa Daraja (payment prompts out)",
+   "group": "PAYMENTS",
+   "job": "mpesa_out",
+   "direction": "OUT",
+   "secrets": [
+    "MPESA_CONSUMER_KEY",
+    "MPESA_CONSUMER_SECRET",
+    "MPESA_PASSKEY"
+   ],
+   "settings": [
+    "shortcode",
+    "callback_url"
+   ],
+   "note": "MPESA_SANDBOX_AUTOPAY must never be switched on in production."
+  },
+  {
+   "key": "mpesa_payout_result",
+   "label": "M-Pesa payout results (callback)",
+   "group": "PAYMENTS",
+   "job": "payout_results",
+   "direction": "IN",
+   "secrets": [],
+   "settings": [],
+   "note": "Safaricom posts the B2C / B2B result here."
+  },
+  {
+   "key": "mpesa_payouts",
+   "label": "M-Pesa B2C / B2B (pay suppliers and staff)",
+   "group": "PAYMENTS",
+   "job": "payouts",
+   "direction": "OUT",
+   "secrets": [
+    "MPESA_B2C_CONSUMER_KEY",
+    "MPESA_B2C_CONSUMER_SECRET",
+    "MPESA_B2C_SECURITY_CREDENTIAL"
+   ],
+   "settings": [
+    "shortcode",
+    "initiator",
+    "callback_url"
+   ],
+   "note": "Results come back on /api/public/hub/mpesa_payout_result."
+  },
+  {
+   "key": "payouts_sim",
+   "label": "M-Pesa payout simulator",
+   "group": "PAYMENTS",
+   "job": "payouts",
+   "direction": "OUT",
+   "secrets": [],
+   "settings": [
+    "simulate_down",
+    "hold_results"
+   ],
+   "note": "For tests and demonstrations: a phone or shortcode ending 999 fails."
+  },
+  {
+   "key": "iprs_sim",
+   "label": "IPRS check simulator",
+   "group": "PEOPLE",
+   "job": "iprs",
+   "direction": "OUT",
+   "secrets": [],
+   "settings": [
+    "simulate_down"
+   ],
+   "note": "for tests and training: confirms a national ID and name at hiring; switch on the licensed IPRS gateway in production"
+  },
+  {
+   "key": "brs",
+   "label": "Business Registration Service (company and business name search)",
+   "group": "TAX",
+   "job": "brs_checks",
+   "direction": "OUT",
+   "secrets": [
+    "token"
+   ],
+   "settings": [
+    "base_url"
+   ],
+   "note": "eCitizen BRS search API, where the utility has access; otherwise the officer records the search printout"
+  },
+  {
+   "key": "brs_sim",
+   "label": "BRS simulator",
+   "group": "TAX",
+   "job": "brs_checks",
+   "direction": "OUT",
+   "secrets": [],
+   "settings": [
+    "simulate_down"
+   ],
+   "note": "for tests and training: numbers ending in X are not found"
+  },
+  {
+   "key": "etims_oscu",
+   "label": "KRA eTIMS \u2014 OSCU (counter invoices, fallback)",
+   "group": "TAX",
+   "job": "etims",
+   "direction": "OUT",
+   "secrets": [
+    "ETIMS_CMC_KEY_OSCU"
+   ],
+   "settings": [
+    "tin",
+    "bhf_id",
+    "dvc_srl_no",
+    "base_url",
+    "start_date",
+    "hold_unsigned_bills",
+    "simulate_down",
+    "timeout"
+   ],
+   "note": "KRA's online unit: counter invoices, and bill runs when the VSCU is down."
+  },
+  {
+   "key": "etims_vscu",
+   "label": "KRA eTIMS \u2014 VSCU (bill runs)",
+   "group": "TAX",
+   "job": "etims",
+   "direction": "OUT",
+   "secrets": [
+    "ETIMS_CMC_KEY_VSCU"
+   ],
+   "settings": [
+    "tin",
+    "bhf_id",
+    "dvc_srl_no",
+    "base_url",
+    "start_date",
+    "hold_unsigned_bills",
+    "simulate_down",
+    "timeout"
+   ],
+   "note": "The virtual sales control unit installed on our server: signs bill runs in bulk."
+  },
+  {
+   "key": "kra_gava",
+   "label": "KRA GavaConnect (PIN and TCC checks)",
+   "group": "TAX",
+   "job": "kra_checks",
+   "direction": "OUT",
+   "secrets": [
+    "GAVA_CONSUMER_KEY",
+    "GAVA_CONSUMER_SECRET"
+   ],
+   "settings": [
+    "base_url",
+    "simulate_down"
+   ],
+   "note": "Approved-developer credentials from developer.go.ke (GavaConnect)."
+  }
+ ]
+}

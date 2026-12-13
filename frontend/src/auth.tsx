@@ -13,7 +13,7 @@ export const useAuth = () => useContext(AuthCtx);
 
 /** Which module a page belongs to (mirrors the server's rights map). */
 export const MODULE_OF: [string, string][] = [
-  ["/cis/route-books", "route_books"], ["/admin/mobile", "admin"], ["/cis/reconciliation", "bank_recon"], ["/apps", "dashboard"], ["/cis/sms", "otp_desk"],
+  ["/admin/backups", "backups"], ["/admin/phase-gates", "phase_gates"], ["/insight", "dashboard"], ["/cis/route-books", "route_books"], ["/admin/mobile", "admin"], ["/cis/reconciliation", "bank_recon"], ["/apps", "dashboard"], ["/cis/sms", "otp_desk"],
   ["/admin/audit", "audit"], ["/admin", "admin"], ["/records", "documents"], ["/integrations", "integrations"], ["/etims", "tax"], ["/field", "field"],
   ["/crm/settings", "crm_settings"], ["/crm/reports", "crm_reports"], ["/crm/outages", "crm_supervise"], ["/crm", "crm_tickets"],
   ["/cis/m2c", "cis_readings"], ["/cis/approvals", "dashboard"], ["/cis/field-jobs", "cis_readings"], ["/cis/invoice-register", "cis_invoices"],

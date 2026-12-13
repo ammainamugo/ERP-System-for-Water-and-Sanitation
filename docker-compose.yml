@@ -87,6 +87,10 @@ services:
       HUB_MASTER_KEY: ${HUB_MASTER_KEY:-}
       # v4.20: optional virus scan of every stored document (ClamAV daemon: host:port or socket path)
       DMS_CLAMD: ${DMS_CLAMD:-}
+      # v4.32 backups: names only here; values in .env
+      BACKUP_DIR: ${BACKUP_DIR:-/backups}
+      BACKUP_COPY_DIR: ${BACKUP_COPY_DIR:-}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:-}
       # v4.10.1 maps: our own routing servers (see routing/README.md; empty = not set up, the public servers answer)
       OSRM_CAR_URL: ${OSRM_CAR_URL:-}
       OSRM_FOOT_URL: ${OSRM_FOOT_URL:-}
@@ -100,6 +104,10 @@ services:
       - "${CUSTOMER_APP_PORT:-8003}:8003" # customer mobile app (internet-facing, installable)
     volumes:
       - appdata:/data
+      # v4.32: backups (Admin -> Backups). Better: a second disk, e.g. - /mnt/backupdisk:/backups
+      - backups:/backups
+      # a second copy after each backup (a NAS share or USB disk mounted on the server), with BACKUP_COPY_DIR=/backups-copy:
+      # - /mnt/nas/billing:/backups-copy
       # Files saved into ./inbox on the host are processed automatically
       - ./inbox:/data/inbox
 
@@ -128,3 +136,4 @@ services:
 volumes:
   pgdata:
   appdata:
+  backups:
